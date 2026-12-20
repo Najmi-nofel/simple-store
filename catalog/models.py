@@ -2,7 +2,7 @@ from django.db import models
 from config.models import TimeGmtModels
 
 
-class Categories(TimeGmtModels):
+class Category(TimeGmtModels):
     name = models.CharField(max_length=100, unique=True)
     description = models.CharField(max_length=100, blank=True)
 
@@ -13,9 +13,9 @@ class Categories(TimeGmtModels):
         return self.name
 
 
-class Products(TimeGmtModels):
+class Product(TimeGmtModels):
     category = models.ForeignKey(
-        Categories, on_delete=models.CASCADE, related_name='products')
+        Category, on_delete=models.CASCADE, related_name='products')
     name = models.CharField(max_length=100, unique=True)
     description = models.TextField(blank=True)
     price = models.PositiveIntegerField()
