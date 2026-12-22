@@ -1,0 +1,36 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}Simple Store{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/output.css' %}">
+    <script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.9/dist/js/all.min.js"
+            defer></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@400;500;600;700&family=Source+Code+Pro:wght@400;500&display=swap"
+          rel="stylesheet">
+  </head>
+  <body>
+    {% block content %}{% endblock %}
+    <ol id="toaster" class="toaster">
+      {% for message in messages %}
+        <li class="toast" data-category="{{ message.level_tag }}">
+          <div class="toast-content"
+               role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}"
+               aria-atomic="true">
+            <section>
+              <h2>{{ message }}</h2>
+            </section>
+            <footer>
+              <button type="button" class="btn" data-variant="ghost" data-size="sm">Tutup</button>
+            </footer>
+          </div>
+        </li>
+      {% endfor %}
+    </ol>
+    {% block extra_js %}{% endblock %}
+  </body>
+</html>

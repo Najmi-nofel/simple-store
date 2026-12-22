@@ -1,0 +1,42 @@
+{% extends "base.html" %} {% block title %}Login{% endblock %}
+{% block content %}
+  <section class="grid min-h-screen place-items-center p-6">
+    <div class="card w-full max-w-md">
+      <header>
+        <h2>Login to your account</h2>
+        <p>Enter your username below to login to your account</p>
+      </header>
+      <div>
+        <form method="post"
+              action="{% url 'accounts:login' %}"
+              id="login-form"
+              class="grid gap-6">
+          {% csrf_token %}
+          <div class="grid gap-2">
+            <label class="label" for="demo-card-email">Username</label>
+            <input class="input"
+                   type="text"
+                   id="demo-card-email"
+                   placeholder="example"
+                   name="username"
+                   required />
+          </div>
+          <div class="grid gap-2">
+            <div class="flex items-center">
+              <label class="label" for="demo-card-password">Password</label>
+            </div>
+            <input class="input"
+                   type="password"
+                   id="demo-card-password"
+                   placeholder="*****"
+                   name="password"
+                   required />
+          </div>
+        </form>
+      </div>
+      <footer class="flex-col gap-2">
+        <button type="submit" form="login-form" class="btn w-full">Login</button>
+      </footer>
+    </div>
+  </section>
+{% endblock %}

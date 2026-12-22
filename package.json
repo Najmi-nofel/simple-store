@@ -1,0 +1,26 @@
+{
+  "name": "simple-store",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Najmi-nofel/simple-store.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Najmi-nofel/simple-store/issues"
+  },
+  "homepage": "https://github.com/Najmi-nofel/simple-store#readme",
+  "dependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "basecoat-css": "^1.4.9",
+    "tailwindcss": "^4.3.5"
+  }
+}
