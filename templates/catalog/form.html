@@ -1,0 +1,288 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Tambah Produk{% endblock %}
+{% block dashboard_page_content %}
+    <div class="card">
+        <header>
+            <h2>Tambahkan catalog produk disini.</h2>
+            <p>Buat kategori jika belum memiliki kategori</p>
+        </header>
+        <div>
+            <form id="form-produk"
+                  method='post'
+                  enctype='multipart/form-data'
+                  action="{% url 'catalog:product_form' %}"
+                  autocomplete="off"
+                  class="grid gap-6 md:grid-cols-2">
+                {% csrf_token %}
+                {% comment %} input form {% endcomment %}
+                <section id="catalog-form-input" class="grid gap-4 content-start">
+                    {% comment %} category {% endcomment %}
+                    <span class="label">Kategori<span class="text-destructive">*</span></span>
+                    <section class="flex">
+                        {% comment %} combobox {% endcomment %}
+                        <div id="framework-combobox" class="combobox">
+                            <input type="text"
+                                   role="combobox"
+                                   id="pilih_kategori"
+                                   class="rounded-r-none"
+                                   placeholder="pilih kategori"
+                                   autocomplete="off"
+                                   autocorrect="off"
+                                   spellcheck="false"
+                                   aria-autocomplete="list"
+                                   aria-expanded="false"
+                                   aria-controls="framework-combobox-listbox" /><svg aria-hidden="true"
+                                                                                     xmlns="http://www.w3.org/2000/svg"
+                                                                                     width="24"
+                                                                                     height="24"
+                                                                                     viewBox="0 0 24 24"
+                                                                                     fill="none"
+                                                                                     stroke="currentColor"
+                                                                                     stroke-width="2"
+                                                                                     stroke-linecap="round"
+                                                                                     stroke-linejoin="round"
+                                                                                     class="combobox-trigger-icon">
+                                <path d="m6 9 6 6 6-6" />
+                            </svg>
+                            <div id="framework-combobox-popover" data-popover aria-hidden="true">
+                                <div role="listbox"
+                                     id="framework-combobox-listbox"
+                                     aria-orientation="vertical"
+                                     data-empty="Kategori tidak ditemukan.">
+                                    {% for category in categories %}
+                                        <div role="option" data-value="{{ category.id }}">{{ category.name }}</div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <input type="hidden"
+                                   name="category"
+                                   value="{{ form.category.value|default_if_none:"" }}" />
+                        </div>
+                        {% comment %} popovoer {% endcomment %}
+                        <div id="popover-side-right" class="popover">
+                            <button id="popover-side-right-trigger"
+                                    type="button"
+                                    aria-expanded="false"
+                                    aria-controls="popover-side-right-popover"
+                                    class="btn rounded-l-none"
+                                    data-variant="primary">
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                     width="24"
+                                     height="24"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="2"
+                                     stroke-linecap="round"
+                                     stroke-linejoin="round"
+                                     class="lucide lucide-square-plus preview-icon">
+                                    <rect width="18" height="18" x="3" y="3" rx="2" />
+                                    <path d="M8 12h8" />
+                                    <path d="M12 8v8" />
+                                </svg>
+                            </button>
+                            <div id="popover-side-right-popover"
+                                 data-popover
+                                 aria-hidden="true"
+                                 inert
+                                 data-side="right"
+                                 data-align="center"
+                                 class="min-w-80 sm:w-40 p-5 flex flex-col gap-2">
+                                <header>
+                                    <h4>Tambah kategori</h4>
+                                    <p>Lengkapi data untuk menambah kategori.</p>
+                                </header>
+                                <div class="grid grid-cols-3 items-center gap-2">
+                                    <label class="label"
+                                           for="nama_kategori">Nama<span class="text-destructive">*</span></label>
+                                    <input type="text"
+                                           id="nama_kategori"
+                                           name="name"
+                                           class="input col-span-2"
+                                           placeholder="Nama kategori..."
+                                           form="form-kategori"
+                                           required />
+                                </div>
+                                <div class="grid grid-cols-3 items-center gap-2">
+                                    <label class="label" for="deskripsi_kategori">Deskripsi</label>
+                                    <textarea class="textarea col-span-2"
+                                              id="deskripsi_kategori"
+                                              placeholder="Deskripsi kategori..."
+                                              name="description"
+                                              form="form-kategori"
+                                              cols="30">{{form.description.value|default_if_none:''}}</textarea>
+                                </div>
+                                <button type="submit" form="form-kategori" class="btn">Tambah</button>
+                            </div>
+                        </div>
+                    </section>
+                    {% comment %} product {% endcomment %}
+                    <section class="flex flex-col gap-4">
+                        <div class="grid gap-2 pt-4">
+                            <label class="label"
+                                   for="demo-card-email">Nama Produk<span class="text-destructive">*</span></label>
+                            <input class="input"
+                                   type="text"
+                                   id="demo-card-email"
+                                   name="name"
+                                   placeholder="Nama produk..."
+                                   value="{{ form.name.value|default_if_none:'' }}"
+                                   required />
+                        </div>
+                        <div class="grid gap-2">
+                            <label class="label" for="deskripsi_produk">Deskripsi Produk</label>
+                            <textarea class="textarea min-h-30"
+                                      name="description"
+                                      id="deskripsi_produk"
+                                      placeholder="Deskripsi produk...."
+                                      cols="50">{{form.description.value|default_if_none:''}}</textarea>
+                        </div>
+                        <div class="grid gap-2">
+                            <label class="label"
+                                   for="harga-produk">Harga Produk<span class="text-destructive">*</span></label>
+                            <input class="input"
+                                   type="text"
+                                   inputmode="numeric"
+                                   pattern="[0-9]*"
+                                   oninput="this.value = this.value.replace(/[^0-9]/g, '');"
+                                   id="harga-produk"
+                                   name="price"
+                                   placeholder="Harga.."
+                                   value="{{ form.price.value|default_if_none:'' }}"
+                                   required />
+                        </div>
+                        <div class="grid gap-2">
+                            <label class="label"
+                                   for="stok_produk">Stok Produk<span class="text-destructive">*</span></label>
+                            <input class="input"
+                                   type="text"
+                                   inputmode="numeric"
+                                   pattern="[0-9]*"
+                                   oninput="this.value = this.value.replace(/[^0-9]/g, '');"
+                                   id="stok_produk"
+                                   name="stock"
+                                   value="{{ form.stock.value|default_if_none:'' }}"
+                                   placeholder="Stok.."
+                                   required />
+                        </div>
+                    </section>
+                </section>
+                {% comment %} image {% endcomment %}
+                <section id="catalog-image-upload" class="grid gap-2 content-start">
+                    <div class="group relative max-w-2xl">
+                        <label for="gambar-produk"
+                               class="relative flex aspect-4/3 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed bg-muted hover:bg-black/10">
+                            <span id="preview-kosong"
+                                  class="text-sm text-muted-foreground flex flex-col gap-2 items-center bg-white border-dashed border-4 p-4 rounded-md">
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                     width="50"
+                                     height="50"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="2"
+                                     stroke-linecap="round"
+                                     stroke-linejoin="round"
+                                     class="lucide lucide-image-up preview-icon">
+                                    <path d="M10.3 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10l-3.1-3.1a2 2 0 0 0-2.814.014L6 21" />
+                                    <path d="m14 19.5 3-3 3 3" />
+                                    <path d="M17 22v-5.5" />
+                                    <circle cx="9" cy="9" r="2" />
+                                </svg>Klik untuk memilih gambar</span>
+                                <img id="preview-gambar"
+                                     alt="Preview gambar produk"
+                                     class="h-full w-full object-cover"
+                                     hidden />
+                            </label>
+                            <input type="file"
+                                   id="gambar-produk"
+                                   name="image"
+                                   accept="image/*"
+                                   class="sr-only" />
+                            <button type="button"
+                                    id="hapus-gambar"
+                                    hidden
+                                    class="btn absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+                                    data-variant="destructive"
+                                    data-size="icon-lg"
+                                    aria-label="Hapus gambar">
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                     width="128"
+                                     height="128"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="2"
+                                     stroke-linecap="round"
+                                     stroke-linejoin="round"
+                                     class="lucide lucide-trash preview-icon">
+                                    <path d="M10 11v6" />
+                                    <path d="M14 11v6" />
+                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+                                    <path d="M3 6h18" />
+                                    <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                                </svg>
+                            </button>
+                        </div>
+                    </section>
+                </form>
+                <form id="form-kategori"
+                      method="post"
+                      action="{% url 'catalog:category_form' %}">
+                    {% csrf_token %}
+                </form>
+            </div>
+            <footer class="flex justify-end gap-2">
+                <a href="{% url 'catalog:product_list' %}"
+                   data-variant="secondary"
+                   id="btn-kembali"
+                   class="btn">Kembali</a>
+                <button type="submit" form="form-produk" class="btn">Simpan</button>
+            </footer>
+        </div>
+{% endblock %}
+{% block extra_js %}
+    <script>
+    const formProduk = document.getElementById('form-produk')
+    const fileInput = document.getElementById('gambar-produk')
+    const preview = document.getElementById('preview-gambar')
+    const hapusGambar = document.getElementById('hapus-gambar')
+    const placeholder=document.getElementById('preview-kosong')
+let previewUrl
+
+    {% comment %} tampilkan / sembunyikan preview {% endcomment %}
+    function showPreview(file){
+        if(previewUrl) URL.revokeObjectURL(previewUrl)
+        previewUrl = file ? URL.createObjectURL(file):null
+        preview.src = previewUrl || ''
+        preview.hidden = !file
+        placeholder.hidden = !!file
+        hapusGambar.hidden =!file
+    }
+
+    fileInput.addEventListener("change", ()=>{
+        const file = fileInput.files[0]
+        if(file && !file.type.startsWith('image/')) {
+            fileInput.value=''
+            showPreview(null)
+            document.getElementById('toaster').toast({category:'error', title:'File harus berupa gambar.'})
+            return
+        }
+        showPreview(file)
+    })
+
+    hapusGambar.addEventListener('click',()=>{
+        fileInput.value=''
+        showPreview(null)
+    })
+
+    function resetForm(){
+        formProduk.querySelectorAll('input:not([type="hidden"]), textarea').forEach(e=>{e.value=''})
+        formProduk.querySelector('input[name="category"]').value=''
+        showPreview(null)
+    }
+
+    document.getElementById('btn-kembali').addEventListener('click',resetForm)
+    window.addEventListener('pageshow',(e)=>{if(e.persisted)resetForm()})
+    </script>
+{% endblock %}

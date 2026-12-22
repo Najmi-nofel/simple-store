@@ -1,0 +1,276 @@
+{% extends "dashboard/base.html" %}
+{% load humanize %}
+{% block title %}Catalog{% endblock %}
+{% block dashboard_page_content %}
+    <section class="w-full flex justify-center pt-28">
+        <div class="card max-w-8xl min-w-5xl">
+            <header class="flex w-full justify-between">
+                <div class="flex flex-col items-start">
+                    <h2>Katalog produk</h2>
+                    <p>List katalog produk</p>
+                </div>
+                <div class="flex gap-3">
+                    {% comment %} combobox category {% endcomment %}
+                    <div id="frameworks-combobox"
+                         class="combobox w-full"
+                         data-auto-highlight="true">
+                        <input type="text"
+                               role="combobox"
+                               aria-label="Frameworks"
+                               placeholder="Pilih kategori"
+                               autocomplete="off"
+                               autocorrect="off"
+                               spellcheck="false"
+                               aria-autocomplete="list"
+                               aria-expanded="false"
+                               aria-controls="frameworks-combobox-listbox" />
+                        <div id="frameworks-combobox-popover" data-popover aria-hidden="true">
+                            <div role="listbox"
+                                 id="frameworks-combobox-listbox"
+                                 aria-orientation="vertical"
+                                 aria-multiselectable="true"
+                                 data-empty="No items found.">
+                                <div class="scrollbar mx-auto h-72 w-48 max-w-full overflow-y-auto rounded-md border"
+                                     role="region"
+                                     tabindex="0"
+                                     aria-labelledby="scroll-area-tags">
+                                    <div class="p-4">
+                                        <div role="option" data-value="Next.js">Next.js</div>
+                                        <div role="option" data-value="SvelteKit">SvelteKit</div>
+                                        <div role="option" data-value="Nuxt.js">Nuxt.js</div>
+                                        <div role="option" data-value="Remix">Remix</div>
+                                        <div role="option" data-value="Astro">Astro</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <input type="hidden" name="frameworks" value='' />
+                    </div>
+                    {% comment %} search widget {% endcomment %}
+                    <div class="field">
+                        <div class="input-group">
+                            <input id="inline-start-input" type="text" placeholder="Search..." />
+                            <span data-align="start" aria-hidden="true">
+                                <svg class="text-muted-foreground lucide lucide-search"
+                                     xmlns="http://www.w3.org/2000/svg"
+                                     width="24"
+                                     height="24"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="2"
+                                     stroke-linecap="round"
+                                     stroke-linejoin="round">
+                                    <path d="m21 21-4.34-4.34" />
+                                    <circle cx="11" cy="11" r="8" />
+                                </svg>
+                            </span>
+                        </div>
+                    </div>
+                    {% comment %} dialog create widget {% endcomment %}
+                    <button type="button"
+                            onclick="document.getElementById('demo-dialog-edit-profile').showModal()"
+                            class="btn"
+                            data-variant="outline">
+                        <svg xmlns="http://www.w3.org/2000/svg"
+                             width="24"
+                             height="24"
+                             viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2"
+                             stroke-linecap="round"
+                             stroke-linejoin="round"
+                             class="lucide lucide-circle-plus preview-icon">
+                            <circle cx="12" cy="12" r="10" />
+                            <path d="M8 12h8" />
+                            <path d="M12 8v8" />
+                        </svg>Tambah produk
+                    </button>
+                    <dialog id="demo-dialog-edit-profile"
+                            class="dialog"
+                            aria-labelledby="demo-dialog-edit-profile-title"
+                            aria-describedby="demo-dialog-edit-profile-description"
+                            onpointerdown="this.dataset.backdropPress = event.target === this"
+                            onclick="if (event.target === this && this.dataset.backdropPress === 'true') this.close()">
+                        <div class="sm:max-w-sm">
+                            <header>
+                                <h2 id="demo-dialog-edit-profile-title">Tambah produk</h2>
+                                <p id="demo-dialog-edit-profile-description">Tambahkan prduk baru, pastikan isi yang bertanda<span class="text-destructive">*</span>. Jika belum memiliki kategori dapat buat kategori <a href="{% url 'catalog:product_form' %}">disini</a>.</p>
+                            </header>
+                            <section>
+                                <form id="tambah-produk"
+                                      class="grid gap-4"
+                                      methodh="post"
+                                      enctype="multipart/form-data"
+                                      action="{% url 'catalog:product_list' %}">
+                                    {% csrf_token %}
+                                    <div id="framework-combobox" class="combobox">
+                                        <label class="label mb-3"
+                                               for="pilih_kategori">Kategori<span class="text-destructive">*</span></label>
+                                        <input type="text"
+                                               role="combobox"
+                                               id="pilih_kategori"
+                                               required
+                                               placeholder="pilih kategori"
+                                               autocomplete="off"
+                                               autocorrect="off"
+                                               spellcheck="false"
+                                               aria-autocomplete="list"
+                                               aria-expanded="false"
+                                               aria-controls="framework-combobox-listbox" /><svg aria-hidden="true"
+                                                                                                 xmlns="http://www.w3.org/2000/svg"
+                                                                                                 width="24"
+                                                                                                 height="24"
+                                                                                                 viewBox="0 0 24 24"
+                                                                                                 fill="none"
+                                                                                                 stroke="currentColor"
+                                                                                                 stroke-width="2"
+                                                                                                 stroke-linecap="round"
+                                                                                                 stroke-linejoin="round"
+                                                                                                 class="combobox-trigger-icon">
+                                            <path d="m6 9 6 6 6-6" />
+                                        </svg>
+                                        <div id="framework-combobox-popover" data-popover aria-hidden="true">
+                                            <div role="listbox"
+                                                 id="framework-combobox-listbox"
+                                                 aria-orientation="vertical"
+                                                 data-empty="No items found.">
+                                                {% for category in categories %}
+                                                    <div role="option"
+                                                         data-value="{{ category.id }}">{{ category.name }}</div>
+                                                {% endfor %}
+                                            </div>
+                                        </div>
+                                        <input type="hidden"
+                                               name="category"
+                                               value="{{ form.category.value|default_if_none:"" }}" />
+                                    </div>
+                                    <br>
+                                    <div class="grid gap-3">
+                                        <label class="label"
+                                               for="demo-dialog-edit-profile-name">Nama<span class="text-destructive">*</span></label>
+                                        <input class="input"
+                                               type="text"
+                                               placeholder="Nama..."
+                                               value="{{ form.name.value|default_if_none:"" }}"
+                                               name="name"
+                                               id="demo-dialog-edit-profile-name"
+                                               autofocus
+                                               required />
+                                    </div>
+                                    <div class="grid gap-3">
+                                        <label class="label" for="product-description">Deskripsi</label>
+                                        <textarea class="textarea"
+                                                  placeholder="Type your message here"
+                                                  name="description"
+                                                  id="product-description"
+                                                  cols="30">{{form.description.value|default_if_none:""}}</textarea>
+                                    </div>
+                                    <div class="grid gap-3">
+                                        <label class="label"
+                                               for="demo-dialog-edit-profile-username">Harga<span class="text-destructive">*</span></label>
+                                        <input class="input"
+                                               type="text"
+                                               inputmode="numeric"
+                                               pattern="[0-9]*"
+                                               oninput="this.value = this.value.replace(/[^0-9]/g, '');"
+                                               name="price"
+                                               value="{{ form.price.value|default_if_none:'' }}"
+                                               required
+                                               id="demo-dialog-edit-profile-username" />
+                                    </div>
+                                    <div class="grid gap-3">
+                                        <label class="label"
+                                               for="product-stock">Stok<span class="text-destructive">*</span></label>
+                                        <input class="input"
+                                               name="stock"
+                                               type="text"
+                                               inputmode="numeric"
+                                               pattern="[0-9]*"
+                                               oninput="this.value = this.value.replace(/[^0-9]/g, '');"
+                                               value="{{ form.stock.value|default_if_none:'' }}"
+                                               required
+                                               id="product-stock" />
+                                    </div>
+                                    <input aria-label="Masukan gambar"
+                                           class="input"
+                                           type="file"
+                                           name="image"
+                                           accept="image/*" />
+                                </form>
+                            </section>
+                            <footer>
+                                <button type="button"
+                                        class="btn"
+                                        data-variant="outline"
+                                        onclick="this.closest('dialog').close()">Cancel</button>
+                                <button type="submit"
+                                        class="btn"
+                                        form="tambah-produk"
+                                        onclick="this.closest('dialog').close()">Simpan</button>
+                            </footer>
+                            <button type="button"
+                                    class="btn"
+                                    data-variant="ghost"
+                                    data-size="icon-sm"
+                                    aria-label="Close dialog"
+                                    onclick="this.closest('dialog').close()">
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                     width="24"
+                                     height="24"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="2"
+                                     stroke-linecap="round"
+                                     stroke-linejoin="round"
+                                     class="lucide lucide-x-icon lucide-x">
+                                    <path d="M18 6 6 18" />
+                                    <path d="m6 6 12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                    </dialog>
+                </div>
+            </header>
+            <div class="table-container">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Produk</th>
+                            <th>Harga</th>
+                            <th>Kategori</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if products %}
+                            {% for product in products %}
+                                <tr>
+                                    <td class="font-medium">{{ product.name }}</td>
+                                    <td>Rp. {{ product.price|intcomma }}</td>
+                                    <td>{{ product.category.name }}</td>
+                                    <td>{{ product.is_active }}</td>
+                                </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="4" class="text-center">Belum memiliki Produk</td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+{% endblock %}
+{% block extra_js %}
+    {% if form.errors %}
+        <script>
+      document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('demo-dialog-edit-profile').showModal();
+      });
+        </script>
+    {% endif %}
+{% endblock %}

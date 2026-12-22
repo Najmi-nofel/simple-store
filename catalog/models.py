@@ -15,7 +15,7 @@ class Category(TimeGmtModels):
 
 class Product(TimeGmtModels):
     category = models.ForeignKey(
-        Category, on_delete=models.CASCADE, related_name='products')
+        Category, on_delete=models.PROTECT, related_name='products')
     name = models.CharField(max_length=100, unique=True)
     description = models.TextField(blank=True)
     price = models.PositiveIntegerField()
