@@ -10,63 +10,6 @@
                     <p>List katalog produk</p>
                 </div>
                 <div class="flex gap-3">
-                    {% comment %} combobox category {% endcomment %}
-                    <div id="frameworks-combobox"
-                         class="combobox w-full"
-                         data-auto-highlight="true">
-                        <input type="text"
-                               role="combobox"
-                               aria-label="Frameworks"
-                               placeholder="Pilih kategori"
-                               autocomplete="off"
-                               autocorrect="off"
-                               spellcheck="false"
-                               aria-autocomplete="list"
-                               aria-expanded="false"
-                               aria-controls="frameworks-combobox-listbox" />
-                        <div id="frameworks-combobox-popover" data-popover aria-hidden="true">
-                            <div role="listbox"
-                                 id="frameworks-combobox-listbox"
-                                 aria-orientation="vertical"
-                                 aria-multiselectable="true"
-                                 data-empty="No items found.">
-                                <div class="scrollbar mx-auto h-72 w-48 max-w-full overflow-y-auto rounded-md border"
-                                     role="region"
-                                     tabindex="0"
-                                     aria-labelledby="scroll-area-tags">
-                                    <div class="p-4">
-                                        <div role="option" data-value="Next.js">Next.js</div>
-                                        <div role="option" data-value="SvelteKit">SvelteKit</div>
-                                        <div role="option" data-value="Nuxt.js">Nuxt.js</div>
-                                        <div role="option" data-value="Remix">Remix</div>
-                                        <div role="option" data-value="Astro">Astro</div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <input type="hidden" name="frameworks" value='' />
-                    </div>
-                    {% comment %} search widget {% endcomment %}
-                    <div class="field">
-                        <div class="input-group">
-                            <input id="inline-start-input" type="text" placeholder="Search..." />
-                            <span data-align="start" aria-hidden="true">
-                                <svg class="text-muted-foreground lucide lucide-search"
-                                     xmlns="http://www.w3.org/2000/svg"
-                                     width="24"
-                                     height="24"
-                                     viewBox="0 0 24 24"
-                                     fill="none"
-                                     stroke="currentColor"
-                                     stroke-width="2"
-                                     stroke-linecap="round"
-                                     stroke-linejoin="round">
-                                    <path d="m21 21-4.34-4.34" />
-                                    <circle cx="11" cy="11" r="8" />
-                                </svg>
-                            </span>
-                        </div>
-                    </div>
                     {% comment %} dialog create widget {% endcomment %}
                     <button type="button"
                             onclick="document.getElementById('demo-dialog-edit-profile').showModal()"
@@ -101,7 +44,7 @@
                             <section>
                                 <form id="tambah-produk"
                                       class="grid gap-4"
-                                      methodh="post"
+                                      method="post"
                                       enctype="multipart/form-data"
                                       action="{% url 'catalog:product_list' %}">
                                     {% csrf_token %}
@@ -232,6 +175,72 @@
                             </button>
                         </div>
                     </dialog>
+                    <form method="get"
+                          action="{% url 'catalog:product_list' %}"
+                          class="flex gap-3">
+                        {% comment %} combobox category {% endcomment %}
+                        <div id="frameworks-combobox"
+                             class="combobox w-full"
+                             data-auto-highlight="true">
+                            <input type="text"
+                                   role="combobox"
+                                   aria-label="Frameworks"
+                                   placeholder="Pilih kategori"
+                                   autocomplete="off"
+                                   autocorrect="off"
+                                   spellcheck="false"
+                                   aria-autocomplete="list"
+                                   aria-expanded="false"
+                                   aria-controls="frameworks-combobox-listbox" />
+                            <div id="frameworks-combobox-popover" data-popover aria-hidden="true">
+                                <div role="listbox"
+                                     id="frameworks-combobox-listbox"
+                                     aria-orientation="vertical"
+                                     aria-multiselectable="true"
+                                     data-empty="No items found.">
+                                    <div class="scrollbar mx-auto h-72 w-48 max-w-full overflow-y-auto rounded-md border"
+                                         role="region"
+                                         tabindex="0"
+                                         aria-labelledby="scroll-area-tags">
+                                        <div class="p-4">
+                                            {% for category in categories %}
+                                                <div role="option"
+                                                     data-value="{{ category.id }}"
+                                                     {% if category.id|stringformat:'s' in selected_category %} aria-selected="true" {% endif %}>{{ category.name }}</div>
+                                            {% endfor %}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <input type="hidden" name="ctg" value="" />
+                        </div>
+                        {% comment %} search widget {% endcomment %}
+                        <div class="field">
+                            <div class="input-group">
+                                <input id="inline-start-input"
+                                       type="text"
+                                       placeholder="Search..."
+                                       name="q"
+                                       value="{{ search }}" />
+                                <span data-align="start" aria-hidden="true">
+                                    <svg class="text-muted-foreground lucide lucide-search"
+                                         xmlns="http://www.w3.org/2000/svg"
+                                         width="24"
+                                         height="24"
+                                         viewBox="0 0 24 24"
+                                         fill="none"
+                                         stroke="currentColor"
+                                         stroke-width="2"
+                                         stroke-linecap="round"
+                                         stroke-linejoin="round">
+                                        <path d="m21 21-4.34-4.34" />
+                                        <circle cx="11" cy="11" r="8" />
+                                    </svg>
+                                </span>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn" data-variant="outline">Cari</button>
+                    </form>
                 </div>
             </header>
             <div class="table-container">
@@ -245,20 +254,24 @@
                         </tr>
                     </thead>
                     <tbody>
-                        {% if products %}
-                            {% for product in products %}
-                                <tr>
-                                    <td class="font-medium">{{ product.name }}</td>
-                                    <td>Rp. {{ product.price|intcomma }}</td>
-                                    <td>{{ product.category.name }}</td>
-                                    <td>{{ product.is_active }}</td>
-                                </tr>
-                            {% endfor %}
-                        {% else %}
+                        {% for product in products %}
                             <tr>
-                                <td colspan="4" class="text-center">Belum memiliki Produk</td>
+                                <td class="font-medium">{{ product.name }}</td>
+                                <td>Rp. {{ product.price|intcomma }}</td>
+                                <td>{{ product.category.name }}</td>
+                                <td>{{ product.is_active }}</td>
                             </tr>
-                        {% endif %}
+                        {% empty %}
+                            <tr>
+                                <td colspan="4" class="text-center">
+                                    {% if search or selected_category %}
+                                        Barang tidak ditemukan
+                                    {% else %}
+                                        Belum memiliki Produk
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
                     </tbody>
                 </table>
             </div>
