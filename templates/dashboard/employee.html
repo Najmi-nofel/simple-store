@@ -1,0 +1,256 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Karyawan{% endblock %}
+{% block dashboard_page_content %}
+    <section class="w-full flex justify-center pt-28">
+        <div class="card max-w-8xl min-w-5xl">
+            <header class="flex w-full justify-between">
+                <div class="flex flex-col items-start">
+                    <h2>Karyawan</h2>
+                    <p>Daftar karyawan yang memiliki akses ke aplikasi</p>
+                </div>
+                <div class="flex gap-3">
+                    {% comment %} tombol dialog tambah karyawan {% endcomment %}
+                    <button type="button"
+                            onclick="document.getElementById('dialog-tambah-karyawan').showModal()"
+                            class="btn"
+                            data-variant="outline">
+                        <svg xmlns="http://www.w3.org/2000/svg"
+                             width="24"
+                             height="24"
+                             viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2"
+                             stroke-linecap="round"
+                             stroke-linejoin="round"
+                             class="lucide lucide-user-plus">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                            <circle cx="9" cy="7" r="4" />
+                            <line x1="19" x2="19" y1="8" y2="14" />
+                            <line x1="22" x2="16" y1="11" y2="11" />
+                        </svg>Tambah karyawan
+                    </button>
+                    <dialog id="dialog-tambah-karyawan"
+                            class="dialog"
+                            aria-labelledby="dialog-tambah-karyawan-title"
+                            aria-describedby="dialog-tambah-karyawan-description"
+                            onpointerdown="this.dataset.backdropPress = event.target === this"
+                            onclick="if (event.target === this && this.dataset.backdropPress === 'true') this.close()">
+                        <div class="sm:max-w-sm">
+                            <header>
+                                <h2 id="dialog-tambah-karyawan-title">Tambah karyawan</h2>
+                                <p id="dialog-tambah-karyawan-description">
+                                    Tambahkan akun karyawan baru, pastikan isi yang bertanda<span class="text-destructive">*</span>.
+                                </p>
+                            </header>
+                            <section>
+                                <form id="tambah-karyawan"
+                                      class="grid gap-4"
+                                      method="post"
+                                      action="{% url 'dashboard:employee' %}">
+                                    {% csrf_token %}
+                                    <div class="grid gap-3">
+                                        <label class="label"
+                                               for="karyawan-name">Nama<span class="text-destructive">*</span></label>
+                                        <input class="input"
+                                               type="text"
+                                               placeholder="Nama lengkap..."
+                                               name="name"
+                                               id="karyawan-name"
+                                               value="{{ form.name.value|default_if_none:'' }}"
+                                               autofocus
+                                               required />
+                                    </div>
+                                    <div class="grid gap-3">
+                                        <label class="label"
+                                               for="karyawan-username">Username<span class="text-destructive">*</span></label>
+                                        <input class="input"
+                                               type="text"
+                                               placeholder="Username untuk login..."
+                                               name="username"
+                                               id="karyawan-username"
+                                               value="{{ form.username.value|default_if_none:'' }}"
+                                               autocomplete="off"
+                                               required />
+                                    </div>
+                                    <div class="grid gap-3">
+                                        <label class="label"
+                                               for="karyawan-role">Role<span class="text-destructive">*</span></label>
+                                        <select class="select w-full" name="role" id="karyawan-role" required>
+                                            {% for value, label in form.role.field.choices %}
+                                                {% if value %}
+                                                    <option value="{{ value }}"
+                                                            {% if value == form.role.value %}selected{% endif %}>
+                                                        {{ label }}
+                                                    </option>
+                                                {% endif %}
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="grid gap-3">
+                                        <label class="label"
+                                               for="karyawan-password-1">Password<span class="text-destructive">*</span></label>
+                                        <input class="input"
+                                               type="password"
+                                               name="password_1"
+                                               id="karyawan-password-1"
+                                               autocomplete="new-password"
+                                               required />
+                                    </div>
+                                    <div class="grid gap-3">
+                                        <label class="label" for="karyawan-password-2">
+                                            Konfirmasi password<span class="text-destructive">*</span>
+                                        </label>
+                                        <input class="input"
+                                               type="password"
+                                               name="password_2"
+                                               id="karyawan-password-2"
+                                               autocomplete="new-password"
+                                               required />
+                                    </div>
+                                </form>
+                            </section>
+                            <footer>
+                                <button type="button"
+                                        class="btn"
+                                        data-variant="outline"
+                                        onclick="this.closest('dialog').close()">Batal</button>
+                                <button type="submit" class="btn" form="tambah-karyawan">Simpan</button>
+                            </footer>
+                            <button type="button"
+                                    class="btn"
+                                    data-variant="ghost"
+                                    data-size="icon-sm"
+                                    aria-label="Tutup dialog"
+                                    onclick="this.closest('dialog').close()">
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                     width="24"
+                                     height="24"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="2"
+                                     stroke-linecap="round"
+                                     stroke-linejoin="round"
+                                     class="lucide lucide-x">
+                                    <path d="M18 6 6 18" />
+                                    <path d="m6 6 12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                    </dialog>
+                </div>
+            </header>
+            <div class="table-container">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Nama</th>
+                            <th>Username</th>
+                            <th>Role</th>
+                            <th>Bergabung</th>
+                            <th class="text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% comment %} jangan pakai nama "user": sudah dipakai Django untuk user yang sedang login {% endcomment %}
+                        {% for employee in employees %}
+                            <tr>
+                                <td class="font-medium">{{ employee.name }}</td>
+                                <td>{{ employee.username }}</td>
+                                <td>{{ employee.get_role_display }}</td>
+                                <td>{{ employee.date_joined|date:"d M Y" }}</td>
+                                <td class="flex justify-end">
+                                    <button type="button"
+                                            onclick="document.getElementById('nonaktif-dialog-{{ forloop.counter }}').showModal()"
+                                            class="btn"
+                                            data-variant="destructive"
+                                            data-size="icon"
+                                            {% if employee.pk == user.pk %}disabled data-disabled="true" {% endif %}>
+                                        <svg xmlns="http://www.w3.org/2000/svg"
+                                             width="24"
+                                             height="24"
+                                             viewBox="0 0 24 24"
+                                             fill="none"
+                                             stroke="currentColor"
+                                             stroke-width="2"
+                                             stroke-linecap="round"
+                                             stroke-linejoin="round"
+                                             class="lucide lucide-trash-2">
+                                            <path d="M3 6h18" />
+                                            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                                            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                                            <line x1="10" x2="10" y1="11" y2="17" />
+                                            <line x1="14" x2="14" y1="11" y2="17" />
+                                        </svg>
+                                    </button>
+                                    <dialog id="nonaktif-dialog-{{ forloop.counter }}"
+                                            class="dialog"
+                                            aria-labelledby="nonaktif-dialog-{{ forloop.counter }}-judul"
+                                            aria-describedby="nonaktif-dialog-{{ forloop.counter }}-deskripsi"
+                                            onpointerdown="this.dataset.backdropPress = event.target === this"
+                                            onclick="if (event.target === this && this.dataset.backdropPress === 'true') this.close()">
+                                        <div class="sm:max-w-sm">
+                                            <header>
+                                                <h2 id="nonaktif-dialog-{{ forloop.counter }}-judul">Nonaktifkan karyawan {{ employee.name }}?</h2>
+                                                <p id="nonaktif-dialog-{{ forloop.counter }}-deskripsi">Akun ini tidak bisa login lagi.</p>
+                                            </header>
+                                            <section class="flex justify-end">
+                                                <form method="post"
+                                                      action="{% url 'dashboard:diactivate_employee' employee.pk %}"
+                                                      class="grid-cols-2 gap-4">
+                                                    {% csrf_token %}
+                                                    <button type="button"
+                                                            class="btn"
+                                                            data-variant="outline"
+                                                            onclick="this.closest('dialog').close()">Kembali</button>
+                                                    <button type="submit"
+                                                            class="btn"
+                                                            data-variant="destructive"
+                                                            onclick="this.closest('dialog').close()">Nonaktifkan</button>
+                                                </form>
+                                            </section>
+                                            <button type="button"
+                                                    class="btn"
+                                                    data-variant="ghost"
+                                                    data-size="icon-sm"
+                                                    aria-label="Close dialog"
+                                                    onclick="this.closest('dialog').close()">
+                                                <svg xmlns="http://www.w3.org/2000/svg"
+                                                     width="24"
+                                                     height="24"
+                                                     viewBox="0 0 24 24"
+                                                     fill="none"
+                                                     stroke="currentColor"
+                                                     stroke-width="2"
+                                                     stroke-linecap="round"
+                                                     stroke-linejoin="round"
+                                                     class="lucide lucide-x-icon lucide-x">
+                                                    <path d="M18 6 6 18" />
+                                                    <path d="m6 6 12 12" />
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </dialog>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center">Belum memiliki karyawan</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+{% endblock %}
+{% block extra_js %}
+    {% if form.errors %}
+        <script>
+      document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('nonaktif-dialog-{{ forloop.counter }}').showModal();
+      });
+        </script>
+    {% endif %}
+{% endblock %}
