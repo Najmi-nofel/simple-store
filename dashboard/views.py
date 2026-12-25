@@ -5,6 +5,7 @@ from django.shortcuts import render
 from accounts.forms import KaryawanForm
 from accounts.decorators import role_required
 from accounts.models import User
+from catalog.models import Product
 from catalog.views import show_error_form
 from django.views.decorators.http import require_POST
 
@@ -16,7 +17,9 @@ def master_page(request):
 
 @login_required
 def cashier_page(request):
-    return render(request, 'cashier/index.html')
+    products = Product.objects.select_related('category').filter(
+        is_active=True).order_by('gmt_created')
+    return render(request, 'cashier/index.html', {'products': products})
 
 
 @role_required(User.Role.MASTER)

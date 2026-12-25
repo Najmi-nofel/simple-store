@@ -36,7 +36,7 @@ def create_order(request):
         messages.error(request, "Pesanan tidak dapat diolah.")
         return redirect('dashboard:cashier')
 
-    cart = {}
+    cart: dict[int, int] = {}
 
     for item in input_orders:
         if not isinstance(item, dict):
@@ -44,11 +44,11 @@ def create_order(request):
             return redirect('dashboard:cashier')
         produk = item.get('product')
         kuantiti = item.get('quantity')
-        if not isinstance(produk, int) or not isinstance(kuantiti, int) or kuantiti <= 0:
+        if type(produk) is not int or type(kuantiti) is not int or kuantiti <= 0:
             messages.error(request, "Pesanan tidak dapat diolah.")
             return redirect('dashboard:cashier')
         cart[produk] = cart.get(produk, 0) + kuantiti
-    daftar_id = list(cart.keys())
+    daftar_id: list[int] = sorted(cart.keys())
 
     with connection.cursor() as cursor:
         try:
@@ -65,12 +65,13 @@ def create_order(request):
                                 id 
                             FOR UPDATE
                         """, [daftar_id])
-            rows = cursor.fetchall()
+            # mengambil perbaris dari hasil query diatas (bentuknya list of tuple)
+            rows: list[tuple[int, str, int, int]] = cursor.fetchall()
             if len(rows) != len(cart):
                 raise PesananTidakValid("Ada produk yang tidak tersedia.")
 
             total = 0
-            items = []
+            items: list[tuple[int, int, int, int]] = []
             for product_id, nama, harga, stok in rows:
                 qty = cart[product_id]
                 if stok < qty:
@@ -79,7 +80,7 @@ def create_order(request):
                 subtotal = qty * harga
                 total += subtotal
                 items.append((product_id, harga, qty, subtotal))
-
+            # memasukan data order ke tabel orders
             now = timezone.now()
             cursor.execute("""
                             INSERT INTO orders
@@ -88,8 +89,10 @@ def create_order(request):
                                 (%s,%s,%s,%s,%s,%s)
                             RETURNING id
                     """, [now, now, Order.Status.UNPAID, 0, total, request.user.id])
+            # mengambil baris pertama pada column pertama (order_id) karena returning id hanya mengembalikan id
             order_id = cursor.fetchone()[0]
-
+            # memasukan order per item ke tabel order_itmes
+            # harus masukan order dulu bari nanti dapat order_id (fetchone()[0])
             for product_id, harga, qty, subtotal in items:
                 cursor.execute("""
                     INSERT INTO order_items 
