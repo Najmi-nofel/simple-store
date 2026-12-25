@@ -1,12 +1,13 @@
 from django.shortcuts import render, redirect
 import json
 from .models import Product, Category
-from django.contrib.auth.decorators import login_required
-from django.views.decorators.http import require_POST
+from accounts.decorators import role_required
 from .forms import ProductForm, CategoryForm
 from django.contrib import messages
 from typing import Literal
 from django.db.models import Q
+from accounts.models import User
+from django.views.decorators.http import require_POST
 # Create your views here.
 
 
@@ -37,12 +38,11 @@ def parse_json_tolist(val):
     except json.JSONDecodeError:
         return []
     if not isinstance(values, list):
-        [values]
         values = [values]
     return [str(v) for v in values if str(v).isdigit()]
 
 
-@login_required
+@role_required(User.Role.MASTER)
 def product_list(request):
     if request.method == 'POST':
         form, ok = save_form(request, "produk")
@@ -68,7 +68,7 @@ def product_list(request):
     return render(request, 'catalog/index.html', {'products': products, 'categories': categories, 'form': form, "search": search, "selected_category": selected_category})
 
 
-@login_required
+@role_required(User.Role.MASTER)
 def product_form(request):
     if request.method == "POST":
         form, ok = save_form(request, "produk")
@@ -81,7 +81,7 @@ def product_form(request):
     return render(request, "catalog/form.html", {'categories': categories, 'form': form})
 
 
-@login_required
+@role_required(User.Role.MASTER)
 @require_POST
 def category_form(request):
     if request.method == "POST":
