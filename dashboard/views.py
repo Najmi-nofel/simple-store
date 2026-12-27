@@ -8,6 +8,9 @@ from accounts.models import User
 from catalog.models import Product
 from catalog.views import show_error_form
 from django.views.decorators.http import require_POST
+from orders.discount import get_best_discount
+from django.db import connection
+from django.utils import timezone
 
 
 @role_required(User.Role.MASTER)
@@ -17,8 +20,17 @@ def master_page(request):
 
 @login_required
 def cashier_page(request):
-    products = Product.objects.select_related('category').filter(
-        is_active=True).order_by('gmt_created')
+    products = list(Product.objects.select_related('category').filter(
+        is_active=True).order_by('gmt_created'))
+    prices: dict[int, int] = {
+        product.id: product.price for product in products}
+    now = timezone.localtime()
+    with connection.cursor() as cursor:
+        best = get_best_discount(cursor, prices, now)
+    for product in products:
+        potongan = best.get(product.id, (None, 0))[1]
+        product.discount_amount = potongan
+        product.final_price = product.price - potongan
     return render(request, 'cashier/index.html', {'products': products})
 
 

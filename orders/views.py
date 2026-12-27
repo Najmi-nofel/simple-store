@@ -5,6 +5,8 @@ import json
 from django.contrib import messages
 from django.db import connection
 from django.utils import timezone
+
+from orders.discount import get_best_discount
 from .models import Order
 # Create your views here.
 
@@ -70,36 +72,56 @@ def create_order(request):
             if len(rows) != len(cart):
                 raise PesananTidakValid("Ada produk yang tidak tersedia.")
 
-            total = 0
-            items: list[tuple[int, int, int, int]] = []
+            harga_produk = {product_id: harga for product_id,
+                            nama, harga, stok in rows}
+
+            # pakai localtime karena waktunya pakai waktu server ini (indonesia)
+            now_local = timezone.localtime()
+
+            diskon_tertinggi = get_best_discount(
+                cursor=cursor, products_price_by_id=harga_produk, local_time=now_local)
+
+            # cek stok & ambil p.id,qty,subtotal supaya tidak perlu hitungan dari awal untuk order_items
+            items: list[tuple[int, int, int, int, int, int | None]] = []
+            harga_sebelum_diskon = 0
+            diskon = 0
             for product_id, nama, harga, stok in rows:
                 qty = cart[product_id]
                 if stok < qty:
                     raise StokTidakCukup(
                         f"Stok untuk {nama} tersisa {stok}, diminta {qty}.")
-                subtotal = qty * harga
-                total += subtotal
-                items.append((product_id, harga, qty, subtotal))
+                discount_id, potongan = diskon_tertinggi.get(
+                    product_id, (None, 0))
+                subtotal = (harga-potongan)*qty
+                harga_sebelum_diskon += harga*qty
+                diskon += potongan * qty
+                items.append(
+                    (product_id, harga, qty, subtotal, potongan, discount_id))
+
+            harga_total = harga_sebelum_diskon - diskon
+
             # memasukan data order ke tabel orders
+            # pakai now() karna pakai UTC format
             now = timezone.now()
+
             cursor.execute("""
                             INSERT INTO orders
-                                (gmt_created, gmt_modified, status, discount, total_price, user_id)
+                                (gmt_created, gmt_modified, status, discount, total_price, user_id, price_before_discount)
                             VALUES
-                                (%s,%s,%s,%s,%s,%s)
+                                (%s,%s,%s,%s,%s,%s,%s)
                             RETURNING id
-                    """, [now, now, Order.Status.UNPAID, 0, total, request.user.id])
+                    """, [now, now, Order.Status.UNPAID, diskon, harga_total, request.user.id, harga_sebelum_diskon])
             # mengambil baris pertama pada column pertama (order_id) karena returning id hanya mengembalikan id
             order_id = cursor.fetchone()[0]
-            # memasukan order per item ke tabel order_itmes
-            # harus masukan order dulu bari nanti dapat order_id (fetchone()[0])
-            for product_id, harga, qty, subtotal in items:
+            # memasukan order per item ke tabel order_items
+            # harus masukan order dulu baru nanti dapat order_id (fetchone()[0])
+            for product_id, harga, qty, subtotal, potongan, discount_id in items:
                 cursor.execute("""
                     INSERT INTO order_items 
-                        (order_id, product_id, unit_price, quantity, subtotal, gmt_created, gmt_modified)
+                        (order_id, product_id, unit_price, quantity, subtotal, discount_amount, discount_id, gmt_created, gmt_modified)
                     VALUES 
-                        (%s, %s, %s, %s, %s, %s, %s)
-                """, [order_id, product_id, harga, qty, subtotal, now, now])
+                        (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """, [order_id, product_id, harga, qty, subtotal, potongan, discount_id, now, now])
                 cursor.execute(
                     "UPDATE products SET stock = stock - %s WHERE id = %s", [qty, product_id])
 
