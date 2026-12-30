@@ -259,7 +259,15 @@
                                 <td class="font-medium">{{ product.name }}</td>
                                 <td>Rp. {{ product.price|intcomma }}</td>
                                 <td>{{ product.category.name }}</td>
-                                <td>{{ product.is_active }}</td>
+                                {% if product.is_active %}
+                                    <td>
+                                        <span class="badge">Aktif</span>
+                                    </td>
+                                {% else %}
+                                    <td>
+                                        <span class="badge" data-variant="secondary">Nonaktif</span>
+                                    </td>
+                                {% endif %}
                             </tr>
                         {% empty %}
                             <tr>

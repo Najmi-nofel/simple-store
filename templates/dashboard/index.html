@@ -1,4 +1,306 @@
-{% extends "dashboard/base.html" %} {% block title %} Dashboard {% endblock %}
+{% extends "dashboard/base.html" %}
+{% load humanize %}
+{% block title %}Dashboard{% endblock %}
 {% block dashboard_page_content %}
-<h1>Hallo selamat datang</h1>
+    <section class="w-full px-4 pt-28 pb-10 sm:px-6">
+        <div class="mx-auto grid max-w-7xl gap-6">
+            <header class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+                <div class="grid gap-1">
+                    <h1 class="text-2xl font-semibold tracking-tight">Dashboard</h1>
+                    <p class="text-sm text-muted-foreground">
+                        Ringkasan penjualan
+                        {% if period_label %}<span class="font-medium text-foreground">{{ period_label }}</span>{% endif %}
+                    </p>
+                </div>
+                <form method="get" id="range-form" class="w-full md:w-56">
+                    <div id="range-select" class="select w-full">
+                        <button type="button"
+                                class="btn-outline w-full justify-between font-normal"
+                                id="range-select-trigger"
+                                aria-haspopup="listbox"
+                                aria-expanded="false"
+                                aria-controls="range-select-listbox"
+                                aria-label="Pilih periode">
+                            <span class="flex items-center gap-2 truncate"></span>
+                            <svg xmlns="http://www.w3.org/2000/svg"
+                                 width="24"
+                                 height="24"
+                                 viewBox="0 0 24 24"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 stroke-width="2"
+                                 stroke-linecap="round"
+                                 stroke-linejoin="round"
+                                 class="shrink-0 text-muted-foreground opacity-50">
+                                <path d="m7 15 5 5 5-5" />
+                                <path d="m7 9 5-5 5 5" />
+                            </svg>
+                        </button>
+                        <div id="range-select-popover"
+                             data-popover
+                             data-align="end"
+                             aria-hidden="true">
+                            <div role="listbox"
+                                 id="range-select-listbox"
+                                 aria-orientation="vertical"
+                                 aria-label="Periode">
+                                {% for value, label in range_options %}
+                                    <div role="option"
+                                         data-value="{{ value }}"
+                                         {% if value == selected_range %}aria-selected="true"{% endif %}>
+                                        {{ label }}
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <input type="hidden" name="range" value="{{ selected_range }}" />
+                    </div>
+                    <noscript>
+                        <button type="submit" class="btn mt-2 w-full">Terapkan</button>
+                    </noscript>
+                </form>
+            </header>
+            <div class="card">
+                <section class="grid gap-6 lg:grid-cols-3">
+                    <div class="flex flex-col justify-center gap-3 lg:border-e lg:pe-6">
+                        <p class="text-sm text-muted-foreground">Total penjualan</p>
+                        <p class="text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
+                            Rp {{ summary.net_sales|intcomma }}
+                        </p>
+                        {% include "dashboard/partials/change_badge.html" with change=summary.changes.net_sales %}
+                        <p class="text-xs text-muted-foreground">
+                            Sudah dikurangi diskon
+                            <span class="tabular-nums">Rp {{ summary.discount|intcomma }}</span>
+                        </p>
+                    </div>
+                    <dl class="grid gap-4 sm:grid-cols-2 lg:col-span-2">
+                        <div class="grid content-start gap-2 rounded-lg border p-4">
+                            <dt class="text-sm text-muted-foreground">Penjualan kotor</dt>
+                            <dd class="text-xl font-semibold tabular-nums">
+                                Rp {{ summary.gross_sales|intcomma }}
+                            </dd>
+                            <dd>
+                                {% include "dashboard/partials/change_badge.html" with change=summary.changes.gross_sales %}
+                            </dd>
+                        </div>
+                        <div class="grid content-start gap-2 rounded-lg border p-4">
+                            <dt class="text-sm text-muted-foreground">Transaksi</dt>
+                            <dd class="text-xl font-semibold tabular-nums">
+                                {{ summary.orders|intcomma }} <span class="text-sm font-normal text-muted-foreground">order</span>
+                            </dd>
+                            <dd>
+                                {% include "dashboard/partials/change_badge.html" with change=summary.changes.orders %}
+                            </dd>
+                        </div>
+                        <div class="grid content-start gap-2 rounded-lg border p-4">
+                            <dt class="text-sm text-muted-foreground">Stok terjual</dt>
+                            <dd class="text-xl font-semibold tabular-nums">
+                                {{ summary.quantity_sold|intcomma }} <span class="text-sm font-normal text-muted-foreground">pcs</span>
+                            </dd>
+                            <dd>
+                                {% include "dashboard/partials/change_badge.html" with change=summary.changes.quantity_sold %}
+                            </dd>
+                        </div>
+                        <div class="grid content-start gap-2 rounded-lg border p-4">
+                            <dt class="text-sm text-muted-foreground">Produk terjual</dt>
+                            <dd class="text-xl font-semibold tabular-nums">
+                                {{ summary.products_sold|intcomma }} <span class="text-sm font-normal text-muted-foreground">jenis</span>
+                            </dd>
+                            <dd>
+                                {% include "dashboard/partials/change_badge.html" with change=summary.changes.products_sold %}
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
+            </div>
+            <div class="card">
+                <header>
+                    <h2>Grafik penjualan</h2>
+                    <p>Penjualan bersih (setelah diskon) dan penjualan kotor per waktu.</p>
+                </header>
+                <section>
+                    {% if chart_data %}
+                        <div class="chart aspect-auto h-64 md:h-80">
+                            <canvas id="sales-chart" aria-label="Grafik penjualan" role="img"></canvas>
+                        </div>
+                    {% else %}
+                        <div class="empty h-64 rounded-lg border border-dashed md:h-80">
+                            <header>
+                                <h3>Belum ada data</h3>
+                                <p>Tidak ada penjualan pada periode ini.</p>
+                            </header>
+                        </div>
+                    {% endif %}
+                </section>
+            </div>
+            {{ chart_data|json_script:"sales-chart-data" }}
+            <div class="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+                <div class="card">
+                    <header>
+                        <h2>Produk terlaris</h2>
+                        <p>5 produk dengan jumlah terjual terbanyak.</p>
+                    </header>
+                    <section>
+                        {% if top_quantity %}
+                            <ol class="grid grid-cols-1 gap-3">
+                                {% for item in top_quantity %}
+                                    <li class="flex items-center gap-3">
+                                        <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums">{{ forloop.counter }}</span>
+                                        <span class="flex min-w-0 flex-1 items-center gap-2"><span class="truncate text-sm font-medium">{{ item.name }}</span>{% if item.is_active == False %}<span class="badge shrink-0"
+                                                                                                                                                                                                    data-variant="outline"
+                                                                                                                                                                                                    title="Produk sudah dinonaktifkan">nonaktif</span>{% endif %}</span>
+                                        <span class="shrink-0 text-sm tabular-nums">{{ item.quantity|intcomma }} <span class="text-muted-foreground">pcs</span></span>
+                                    </li>
+                                {% endfor %}
+                            </ol>
+                        {% else %}
+                            <p class="py-6 text-center text-sm text-muted-foreground">Belum ada produk terjual.</p>
+                        {% endif %}
+                    </section>
+                </div>
+                <div class="card">
+                    <header>
+                        <h2>Penjualan terbesar</h2>
+                        <p>5 produk dengan kontribusi tertinggi ke total penjualan.</p>
+                    </header>
+                    <section>
+                        {% if top_revenue %}
+                            <ol class="grid grid-cols-1 gap-4">
+                                {% for item in top_revenue %}
+                                    <li class="grid grid-cols-1 gap-1.5">
+                                        <div class="flex items-center gap-3">
+                                            <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums">{{ forloop.counter }}</span>
+                                            <span class="flex min-w-0 flex-1 items-center gap-2"><span class="truncate text-sm font-medium">{{ item.name }}</span>{% if item.is_active == False %}<span class="badge shrink-0"
+                                                                                                                                                                                                        data-variant="outline"
+                                                                                                                                                                                                        title="Produk sudah dinonaktifkan">nonaktif</span>{% endif %}</span>
+                                            <span class="shrink-0 text-xs text-muted-foreground tabular-nums">{{ item.share|floatformat:1 }}%</span>
+                                        </div>
+                                        <div class="grid gap-1.5 ps-10">
+                                            <span class="text-sm tabular-nums">Rp {{ item.revenue|intcomma }}</span>
+                                            <div class="progress h-1.5 rounded-full bg-muted"
+                                                 role="progressbar"
+                                                 aria-label="Kontribusi {{ item.name }}"
+                                                 aria-valuemin="0"
+                                                 aria-valuemax="100"
+                                                 aria-valuenow="{{ item.share|stringformat:'.1f' }}">
+                                                <span class="rounded-full bg-primary"
+                                                      style="width: {{ item.share|stringformat:'.1f' }}%"></span>
+                                            </div>
+                                        </div>
+                                    </li>
+                                {% endfor %}
+                            </ol>
+                        {% else %}
+                            <p class="py-6 text-center text-sm text-muted-foreground">Belum ada penjualan.</p>
+                        {% endif %}
+                    </section>
+                </div>
+                <div class="card md:col-span-2 xl:col-span-1">
+                    <header>
+                        <h2>Stok terendah</h2>
+                        <p>5 produk aktif dengan sisa stok paling sedikit.</p>
+                    </header>
+                    <section>
+                        {% if low_stock %}
+                            <ol class="grid grid-cols-1 gap-3">
+                                {% for product in low_stock %}
+                                    <li class="flex items-center gap-3">
+                                        <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums">{{ forloop.counter }}</span>
+                                        <span class="grid min-w-0 flex-1">
+                                            <span class="truncate text-sm font-medium">{{ product.name }}</span>
+                                            <span class="truncate text-xs text-muted-foreground">{{ product.category.name }}</span>
+                                        </span>
+                                        {% if product.stock == 0 %}
+                                            <span class="badge shrink-0" data-variant="destructive">Habis</span>
+                                        {% else %}
+                                            <span class="badge shrink-0 tabular-nums"
+                                                  data-variant="{% if product.stock <= 10 %}secondary{% else %}outline{% endif %}">
+                                                {{ product.stock|intcomma }} pcs
+                                            </span>
+                                        {% endif %}
+                                    </li>
+                                {% endfor %}
+                            </ol>
+                        {% else %}
+                            <p class="py-6 text-center text-sm text-muted-foreground">Belum ada produk aktif.</p>
+                        {% endif %}
+                    </section>
+                </div>
+            </div>
+        </div>
+    </section>
+{% endblock %}
+{% block extra_js %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.9/dist/js/chart.min.js"
+            defer></script>
+    <script>
+        (() => {
+            const rangeForm = document.getElementById('range-form');
+            document.getElementById('range-select').addEventListener('change', () => {
+                rangeForm.requestSubmit();
+            });
+
+            document.addEventListener('DOMContentLoaded', () => {
+                const canvas = document.getElementById('sales-chart');
+                const rows = JSON.parse(document.getElementById('sales-chart-data').textContent);
+                if (!canvas || !rows.length || !window.basecoat?.chart) return;
+
+                window.Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+
+                const compact = new Intl.NumberFormat('id-ID', {
+                    notation: 'compact',
+                    maximumFractionDigits: 1
+                });
+                const lineStyle = {
+                    tension: 0.35,
+                    borderWidth: 2,
+                    pointRadius: rows.length > 1 ? 0 : 4,
+                    pointHoverRadius: 4
+                };
+
+                window.basecoat.chart(canvas, {
+                    type: 'line',
+                    labelKey: 'label',
+                    legend: true,
+                    data: rows,
+                    series: {
+                        net: {
+                            label: 'Penjualan bersih (Rp)',
+                            color: 'var(--chart-1)',
+                            surface: { from: 0.35, to: 0.02 },
+                            dataset: { ...lineStyle, fill: true }
+                        },
+                        gross: {
+                            label: 'Penjualan kotor (Rp)',
+                            color: 'var(--chart-3)',
+                            dataset: { ...lineStyle, borderDash: [5, 5] }
+                        }
+                    },
+                    options: {
+                        locale: 'id-ID',
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    display: true,
+                                    color: 'var(--muted-foreground)',
+                                    maxTicksLimit: 5,
+                                    callback: (value) => 'Rp ' + compact.format(value)
+                                }
+                            },
+                            x: {
+                                ticks: {
+                                    color: 'var(--muted-foreground)',
+                                    autoSkip: true,
+                                    maxRotation: 0,
+                                    maxTicksLimit: 8
+                                }
+                            }
+                        }
+                    }
+                });
+            });
+        })();
+    </script>
 {% endblock %}
