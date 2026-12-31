@@ -1,0 +1,230 @@
+{% extends "dashboard/base.html" %}
+{% load humanize %}
+{% block title %}Diskon{% endblock %}
+{% comment %}
+    Halaman DAFTAR diskon. Form tambah/ubah ada di dashboard/discount-form.html.
+
+    Context:
+      discounts  Discount.objects.filter(is_deleted=False).prefetch_related('products', 'categories')
+      today      timezone.localdate()   (badge "Berakhir"/"Terjadwal")
+
+    URL (name):
+      catalog:create_discount         halaman form tambah
+      catalog:update_discount   pk    halaman form ubah
+      catalog:discount_toggle   pk    POST, membalik is_active
+      catalog:discount_delete   pk    POST, is_deleted = True
+{% endcomment %}
+{% block dashboard_page_content %}
+    <section class="w-full px-6 pt-28 pb-10">
+        <div class="card mx-auto max-w-7xl">
+            <header class="flex w-full items-start justify-between gap-4">
+                <div class="flex flex-col items-start">
+                    <h2>Diskon</h2>
+                    <p>Potongan harga per produk atau per kategori. Kalau beberapa diskon berlaku sekaligus, yang dipakai potongan rupiah terbesar.</p>
+                </div>
+                <a href="{% url 'catalog:create_discount' %}" class="btn shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg"
+                         width="24"
+                         height="24"
+                         viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="2"
+                         stroke-linecap="round"
+                         stroke-linejoin="round">
+                        <path d="M5 12h14" />
+                        <path d="M12 5v14" />
+                    </svg>
+                    Tambah diskon
+                </a>
+            </header>
+            <section>
+                <div class="table-container">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Diskon</th>
+                                <th>Berlaku untuk</th>
+                                <th>Jadwal</th>
+                                <th>Aktif</th>
+                                <th class="text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for discount in discounts %}
+                                <tr>
+                                    <td class="align-top">
+                                        <div class="font-medium">{{ discount.name }}</div>
+                                        <div class="text-muted-foreground text-sm tabular-nums">
+                                            {% if discount.type == 'percent' %}
+                                                {{ discount.value }}%
+                                            {% else %}
+                                                Rp {{ discount.value|intcomma }}
+                                            {% endif %}
+                                            per unit
+                                        </div>
+                                        {% if today and discount.end_date < today %}
+                                            <span class="badge mt-1" data-variant="secondary">Berakhir</span>
+                                        {% elif today and discount.start_date > today %}
+                                            <span class="badge mt-1" data-variant="outline">Terjadwal</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="align-top">
+                                        {% with products=discount.products.all categories=discount.categories.all %}
+                                            <div class="flex max-w-72 flex-wrap gap-1">
+                                                {% for category in categories %}
+                                                    <span class="badge" data-variant="secondary">{{ category.name }}</span>
+                                                {% endfor %}
+                                                {% for product in products|slice:":3" %}
+                                                    <span class="badge" data-variant="outline">{{ product.name }}</span>
+                                                {% endfor %}
+                                                {% if products|length > 3 %}
+                                                    <span class="badge" data-variant="outline">+{{ products|length|add:"-3" }} lainnya</span>
+                                                {% endif %}
+                                            </div>
+                                            <div class="text-muted-foreground mt-1 text-xs">
+                                                {% if categories %}
+                                                    {{ categories|length }} kategori
+                                                {% else %}
+                                                    {{ products|length }} produk
+                                                {% endif %}
+                                            </div>
+                                        {% endwith %}
+                                    </td>
+                                    <td class="align-top text-sm">
+                                        <div>{{ discount.start_date|date:"d M Y" }} – {{ discount.end_date|date:"d M Y" }}</div>
+                                        <div class="text-muted-foreground">
+                                            {% if discount.weekdays %}
+                                                {% for value, label in discount.Weekday.choices %}
+                                                    {% if value in discount.weekdays %}{{ label|slice:":3" }}{% endif %}
+                                                {% endfor %}
+                                            {% else %}
+                                                Setiap hari
+                                            {% endif %}
+                                            ·
+                                            {% if discount.start_time %}
+                                                {{ discount.start_time|time:"H:i" }}–{{ discount.end_time|time:"H:i" }}
+                                            {% else %}
+                                                Sepanjang hari
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                    <td class="align-top">
+                                        <form method="post" action="{% url 'catalog:discount_toggle' discount.pk %}">
+                                            {% csrf_token %}
+                                            <input class="input"
+                                                   type="checkbox"
+                                                   role="switch"
+                                                   aria-label="Aktifkan {{ discount.name }}"
+                                                   onchange="this.form.requestSubmit()"
+                                                   {% if discount.is_active %}checked{% endif %} />
+                                        </form>
+                                    </td>
+                                    <td class="align-top">
+                                        <div class="flex justify-end gap-2">
+                                            <a href="{% url 'catalog:update_discount' discount.pk %}"
+                                               class="btn"
+                                               data-variant="outline"
+                                               data-size="icon"
+                                               aria-label="Ubah {{ discount.name }}"
+                                               title="Ubah">
+                                                <svg xmlns="http://www.w3.org/2000/svg"
+                                                     width="24"
+                                                     height="24"
+                                                     viewBox="0 0 24 24"
+                                                     fill="none"
+                                                     stroke="currentColor"
+                                                     stroke-width="2"
+                                                     stroke-linecap="round"
+                                                     stroke-linejoin="round">
+                                                    <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+                                                    <path d="m15 5 4 4" />
+                                                </svg>
+                                            </a>
+                                            <button type="button"
+                                                    class="btn"
+                                                    data-variant="destructive"
+                                                    data-size="icon"
+                                                    aria-label="Hapus {{ discount.name }}"
+                                                    title="Hapus"
+                                                    onclick="document.getElementById('hapus-diskon-{{ forloop.counter }}').showModal()">
+                                                <svg xmlns="http://www.w3.org/2000/svg"
+                                                     width="24"
+                                                     height="24"
+                                                     viewBox="0 0 24 24"
+                                                     fill="none"
+                                                     stroke="currentColor"
+                                                     stroke-width="2"
+                                                     stroke-linecap="round"
+                                                     stroke-linejoin="round">
+                                                    <path d="M3 6h18" />
+                                                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                                                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                                                    <line x1="10" x2="10" y1="11" y2="17" />
+                                                    <line x1="14" x2="14" y1="11" y2="17" />
+                                                </svg>
+                                            </button>
+                                        </div>
+                                        <dialog id="hapus-diskon-{{ forloop.counter }}"
+                                                class="alert-dialog"
+                                                aria-labelledby="hapus-diskon-{{ forloop.counter }}-judul"
+                                                aria-describedby="hapus-diskon-{{ forloop.counter }}-deskripsi">
+                                            <div>
+                                                <header>
+                                                    <h2 id="hapus-diskon-{{ forloop.counter }}-judul">Hapus diskon {{ discount.name }}?</h2>
+                                                    <p id="hapus-diskon-{{ forloop.counter }}-deskripsi">
+                                                        Diskon tidak berlaku lagi dan hilang dari daftar. Pesanan lama yang sudah memakai diskon ini tidak berubah.
+                                                    </p>
+                                                </header>
+                                                <footer>
+                                                    <button type="button"
+                                                            class="btn"
+                                                            data-variant="outline"
+                                                            onclick="this.closest('dialog').close()">Batal</button>
+                                                    <form method="post" action="{% url 'catalog:discount_delete' discount.pk %}">
+                                                        {% csrf_token %}
+                                                        <button type="submit" class="btn w-full" data-variant="destructive">Hapus</button>
+                                                    </form>
+                                                </footer>
+                                            </div>
+                                        </dialog>
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="5">
+                                        <div class="empty py-12">
+                                            <header>
+                                                <figure>
+                                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                                         width="24"
+                                                         height="24"
+                                                         viewBox="0 0 24 24"
+                                                         fill="none"
+                                                         stroke="currentColor"
+                                                         stroke-width="2"
+                                                         stroke-linecap="round"
+                                                         stroke-linejoin="round">
+                                                        <path d="M2 9a3 3 0 1 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 1 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+                                                        <path d="M9 9h.01" />
+                                                        <path d="m15 9-6 6" />
+                                                        <path d="M15 15h.01" />
+                                                    </svg>
+                                                </figure>
+                                                <h3>Belum ada diskon</h3>
+                                                <p>Buat diskon pertama untuk produk atau kategori.</p>
+                                            </header>
+                                            <footer>
+                                                <a href="{% url 'catalog:create_discount' %}" class="btn" data-variant="outline">Tambah diskon</a>
+                                            </footer>
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </section>
+{% endblock %}

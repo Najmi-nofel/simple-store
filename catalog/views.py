@@ -1,12 +1,14 @@
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
 import json
-from .models import Product, Category
-from django.contrib.auth.decorators import login_required
-from django.views.decorators.http import require_POST
-from .forms import ProductForm, CategoryForm
+from .models import Product, Category, Discount
+from accounts.decorators import role_required
+from .forms import ProductForm, CategoryForm, DiscountForm
 from django.contrib import messages
 from typing import Literal
 from django.db.models import Q
+from django.views.decorators.http import require_POST
+from config.permission import ADMIN
+from django.utils import timezone
 # Create your views here.
 
 
@@ -37,12 +39,11 @@ def parse_json_tolist(val):
     except json.JSONDecodeError:
         return []
     if not isinstance(values, list):
-        [values]
         values = [values]
     return [str(v) for v in values if str(v).isdigit()]
 
 
-@login_required
+@role_required(*ADMIN)
 def product_list(request):
     if request.method == 'POST':
         form, ok = save_form(request, "produk")
@@ -68,7 +69,7 @@ def product_list(request):
     return render(request, 'catalog/index.html', {'products': products, 'categories': categories, 'form': form, "search": search, "selected_category": selected_category})
 
 
-@login_required
+@role_required(*ADMIN)
 def product_form(request):
     if request.method == "POST":
         form, ok = save_form(request, "produk")
@@ -81,7 +82,7 @@ def product_form(request):
     return render(request, "catalog/form.html", {'categories': categories, 'form': form})
 
 
-@login_required
+@role_required(*ADMIN)
 @require_POST
 def category_form(request):
     if request.method == "POST":
@@ -93,3 +94,82 @@ def category_form(request):
 
     categories = Category.objects.order_by('name')
     return render(request, 'catalog/form.html', {'categories': categories, 'form': form})
+
+
+@role_required(*ADMIN)
+def discount_list(request):
+    discounts = Discount.objects.prefetch_related('products', 'categories').filter(
+        is_deleted=False).order_by('-is_active', '-gmt_created', 'id')
+    return render(request, "dashboard/discount.html", {"discounts": discounts, 'today': timezone.localdate()})
+
+
+@role_required(*ADMIN)
+def create_discount(request):
+    if request.method == "POST":
+        form = DiscountForm(request.POST)
+        if form.is_valid():
+            discount = form.save()
+            messages.success(
+                request, f"Diskon {discount.name} telah berhasil ditambahkan.")
+            return redirect('catalog:discount_list')
+        show_error_form(request, form)
+    else:
+        form = DiscountForm()
+    products = Product.objects.select_related(
+        'category').filter(is_active=True).order_by('name')
+    categories = Category.objects.order_by('name')
+    return render(request, "dashboard/discount-form.html", {"form": form, "products": products, "categories": categories})
+
+
+@role_required(*ADMIN)
+def update_discount(request, pk):
+    selected_discount = get_object_or_404(
+        Discount, pk=pk, is_deleted=False)
+    if request.method == "POST":
+        form = DiscountForm(request.POST, instance=selected_discount)
+        if form.is_valid():
+            discount = form.save()
+            messages.success(
+                request, f"Diskon {discount.name} telah berhasil diubah.")
+            return redirect('catalog:discount_list')
+        show_error_form(request, form)
+    else:
+        form = DiscountForm(instance=selected_discount)
+
+    products = Product.objects.select_related(
+        'category').filter(is_active=True).order_by('name')
+    categories = Category.objects.order_by('name')
+    return render(request, "dashboard/discount-form.html", {"form": form, "products": products, "categories": categories})
+
+
+@role_required(*ADMIN)
+@require_POST
+def discount_toggle(request, pk):
+    try:
+        selected_discount = Discount.objects.get(pk=pk, is_deleted=False)
+        selected_discount.is_active = not selected_discount.is_active
+        selected_discount.save(update_fields=['is_active', 'gmt_modified'])
+        messages.success(
+            request, f"Diskon {selected_discount.name} telah berhasil {'diaktifkan' if selected_discount.is_active else 'dinonaktifkan'}.")
+        return redirect('catalog:discount_list')
+
+    except Discount.DoesNotExist:
+        messages.error(request, "Diskon tidak ditemukan")
+        return redirect('catalog:discount_list')
+
+
+@role_required(*ADMIN)
+@require_POST
+def discount_delete(request, pk):
+    try:
+        selected_discount = Discount.objects.get(pk=pk, is_deleted=False)
+        selected_discount.is_deleted = True
+        selected_discount.save(
+            update_fields=['is_deleted', 'gmt_modified'])
+        messages.success(
+            request, f"Diskon {selected_discount.name} telah berhasil didihapus.")
+        return redirect('catalog:discount_list')
+
+    except Discount.DoesNotExist:
+        messages.error(request, "Diskon tidak ditemukan")
+        return redirect('catalog:discount_list')

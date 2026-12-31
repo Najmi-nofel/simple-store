@@ -1,0 +1,722 @@
+{% extends "dashboard/base.html" %}
+{% load humanize l10n %}
+{% block title %}{% if form.instance.pk %}Ubah diskon{% else %}Tambah diskon{% endif %}{% endblock %}
+{% comment %}
+    Halaman FORM diskon, dipakai untuk tambah DAN ubah.
+    Form dikirim ke URL halaman ini sendiri (tanpa atribut action).
+
+    Context:
+      form        DiscountForm (ModelForm Discount); untuk ubah: DiscountForm(instance=discount)
+                  Field: name, type, value, products, categories, start_date, end_date,
+                         weekdays, start_time, end_time, is_active
+                  weekdays HARUS dideklarasikan ulang di form (ArrayField bawaan membaca teks "0,2"):
+                    weekdays = forms.TypedMultipleChoiceField(
+                        choices=Discount.Weekday.choices, coerce=int, required=False)
+      products    Product.objects.filter(is_active=True).select_related('category')
+      categories  Category.objects.order_by('name')
+
+    URL (name), opsional:
+      catalog:discount_list   tujuan tombol kembali/batal (disembunyikan kalau belum ada)
+
+    Yang dikirim:
+      products / categories  satu nilai per pilihan; target yang tidak dipilih TIDAK terkirim
+      weekdays               satu nilai per hari (0 = Senin ... 6 = Minggu)
+      start_date, end_date   YYYY-MM-DD dari date picker
+      start_time, end_time   tidak terkirim kalau golden hour dimatikan (NULL)
+      target                 hanya untuk UI, tidak perlu dibaca view
+{% endcomment %}
+{% block dashboard_page_content %}
+    {% url 'catalog:discount_list' as list_url %}
+    {% if form.products.value and not form.categories.value %}
+        {% firstof "product" as initial_target %}
+    {% else %}
+        {% firstof "category" as initial_target %}
+    {% endif %}
+    <section class="w-full px-6 pt-28 pb-10">
+        <form id="discount-form" method="post" class="card mx-auto max-w-6xl">
+            {% csrf_token %}
+            <header class="flex w-full items-start gap-3">
+                {% if list_url %}
+                    <a href="{{ list_url }}"
+                       class="btn shrink-0"
+                       data-variant="ghost"
+                       data-size="icon"
+                       aria-label="Kembali ke daftar diskon">
+                        <svg xmlns="http://www.w3.org/2000/svg"
+                             width="24"
+                             height="24"
+                             viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2"
+                             stroke-linecap="round"
+                             stroke-linejoin="round">
+                            <path d="m12 19-7-7 7-7" />
+                            <path d="M19 12H5" />
+                        </svg>
+                    </a>
+                {% endif %}
+                <div class="flex flex-col">
+                    <h2>
+                        {% if form.instance.pk %}
+                            Ubah diskon {{ form.initial.name }}
+                        {% else %}
+                            Tambah diskon
+                        {% endif %}
+                    </h2>
+                    <p>
+                        Isi yang bertanda<span class="text-destructive">*</span>. Diskon tidak ditumpuk: kalau ada beberapa, yang dipakai potongan rupiah terbesar.
+                    </p>
+                </div>
+            </header>
+            <section class="grid gap-x-10 gap-y-6 lg:grid-cols-2">
+                {% comment %} ==================== KOLOM KIRI: detail ==================== {% endcomment %}
+                <div class="grid content-start gap-5">
+                    {% comment %} nama {% endcomment %}
+                    <div class="grid gap-2">
+                        <label class="label" for="discount-name">Nama diskon<span class="text-destructive">*</span></label>
+                        <input class="input"
+                               type="text"
+                               id="discount-name"
+                               name="name"
+                               placeholder="Contoh: Golden hour kopi"
+                               maxlength="100"
+                               value="{{ form.name.value|default_if_none:'' }}"
+                               required />
+                    </div>
+                    {% comment %} jenis + nilai dalam satu baris {% endcomment %}
+                    <div class="grid gap-2">
+                        <span class="label" id="discount-type-label">Potongan per unit<span class="text-destructive">*</span></span>
+                        <div class="grid grid-cols-[minmax(0,1fr)_9rem] gap-3">
+                            <div role="radiogroup"
+                                 aria-labelledby="discount-type-label"
+                                 class="grid grid-cols-2 gap-2">
+                                <label>
+                                    <div class="field" data-orientation="horizontal">
+                                        <input class="input"
+                                               type="radio"
+                                               name="type"
+                                               value="percent"
+                                               {% if form.type.value != 'nominal' %}checked{% endif %} />
+                                        <section>
+                                            <h3>Persen</h3>
+                                        </section>
+                                    </div>
+                                </label>
+                                <label>
+                                    <div class="field" data-orientation="horizontal">
+                                        <input class="input"
+                                               type="radio"
+                                               name="type"
+                                               value="nominal"
+                                               {% if form.type.value == 'nominal' %}checked{% endif %} />
+                                        <section>
+                                            <h3>Nominal</h3>
+                                        </section>
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="input-group self-stretch">
+                                <span data-align="start" id="discount-value-prefix">Rp</span>
+                                <input type="number"
+                                       id="discount-value"
+                                       name="value"
+                                       min="1"
+                                       step="1"
+                                       inputmode="numeric"
+                                       aria-label="Nilai potongan"
+                                       value="{{ form.value.value|default_if_none:''|unlocalize }}"
+                                       required />
+                                <span data-align="end" id="discount-value-suffix">%</span>
+                            </div>
+                        </div>
+                        <p class="text-muted-foreground text-sm" id="discount-value-hint"></p>
+                    </div>
+                    {% comment %} periode: range date picker {% endcomment %}
+                    <div class="grid gap-2">
+                        <span class="label" id="discount-period-label">Periode<span class="text-destructive">*</span></span>
+                        <div class="date-picker">
+                            <input type="date"
+                                   name="start_date"
+                                   value="{{ form.start_date.value|default_if_none:''|stringformat:'s' }}"
+                                   hidden />
+                            <input type="date"
+                                   name="end_date"
+                                   value="{{ form.end_date.value|default_if_none:''|stringformat:'s' }}"
+                                   hidden />
+                            <div class="popover w-full">
+                                <button type="button"
+                                        class="btn w-full justify-start font-normal data-empty:text-muted-foreground"
+                                        data-variant="outline"
+                                        aria-labelledby="discount-period-label"
+                                        aria-expanded="false"
+                                        aria-controls="discount-period-popover">
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                         width="24"
+                                         height="24"
+                                         viewBox="0 0 24 24"
+                                         fill="none"
+                                         stroke="currentColor"
+                                         stroke-width="2"
+                                         stroke-linecap="round"
+                                         stroke-linejoin="round">
+                                        <path d="M8 2v4" />
+                                        <path d="M16 2v4" />
+                                        <rect width="18" height="18" x="3" y="4" rx="2" />
+                                        <path d="M3 10h18" />
+                                    </svg>
+                                    <span>Pilih tanggal mulai - selesai</span>
+                                </button>
+                                <div id="discount-period-popover"
+                                     data-popover
+                                     data-align="start"
+                                     aria-hidden="true">
+                                    <div class="calendar">
+                                        <input type="text" hidden />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% comment %} hari {% endcomment %}
+                    <div class="grid gap-2">
+                        <span class="label" id="discount-weekdays-label">Hari berlaku</span>
+                        <div class="flex flex-wrap gap-2"
+                             role="group"
+                             aria-labelledby="discount-weekdays-label">
+                            {% for value, label in form.instance.Weekday.choices %}
+                                <label class="btn min-w-12 has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+                                       data-variant="outline"
+                                       data-size="sm"
+                                       title="{{ label }}">
+                                    <input type="checkbox"
+                                           class="sr-only"
+                                           name="weekdays"
+                                           value="{{ value }}"
+                                           {% if value in form.weekdays.value or value|stringformat:'s' in form.weekdays.value %}checked{% endif %} />
+                                    {{ label|slice:":3" }}
+                                </label>
+                            {% endfor %}
+                        </div>
+                        <p class="text-muted-foreground text-sm">Kosongkan kalau berlaku setiap hari.</p>
+                    </div>
+                    {% comment %} golden hour: switch + 2 jam dalam satu baris {% endcomment %}
+                    <div class="grid gap-2">
+                        <div class="field" data-orientation="horizontal">
+                            <input class="input"
+                                   type="checkbox"
+                                   role="switch"
+                                   id="golden-hour-switch"
+                                   {% if form.start_time.value or form.end_time.value %}checked{% endif %} />
+                            <label class="label" for="golden-hour-switch">Golden hour (jam tertentu saja)</label>
+                        </div>
+                        <div id="golden-hour-fields" class="grid grid-cols-2 gap-3">
+                            <div class="input-group">
+                                <span data-align="start">Mulai</span>
+                                <input type="time"
+                                       name="start_time"
+                                       aria-label="Jam mulai"
+                                       value="{{ form.start_time.value|default_if_none:''|stringformat:'s' }}" />
+                            </div>
+                            <div class="input-group">
+                                <span data-align="start">Selesai</span>
+                                <input type="time"
+                                       name="end_time"
+                                       aria-label="Jam selesai"
+                                       value="{{ form.end_time.value|default_if_none:''|stringformat:'s' }}" />
+                            </div>
+                        </div>
+                    </div>
+                    {% comment %} status {% endcomment %}
+                    <div class="field" data-orientation="horizontal">
+                        <input class="input"
+                               type="checkbox"
+                               role="switch"
+                               id="discount-is-active"
+                               name="is_active"
+                               {% if form.is_active.value %}checked{% endif %} />
+                        <label class="label" for="discount-is-active">Aktif</label>
+                    </div>
+                </div>
+                {% comment %} ==================== KOLOM KANAN: target ==================== {% endcomment %}
+                <div class="flex min-w-0 flex-col gap-3">
+                    <span class="label" id="discount-target-label">Berlaku untuk<span class="text-destructive">*</span></span>
+                    <div role="radiogroup"
+                         aria-labelledby="discount-target-label"
+                         class="grid grid-cols-2 gap-2">
+                        <label>
+                            <div class="field" data-orientation="horizontal">
+                                <input class="input"
+                                       type="radio"
+                                       name="target"
+                                       value="category"
+                                       {% if initial_target == 'category' %}checked{% endif %} />
+                                <section>
+                                    <h3>Kategori</h3>
+                                    <p class="text-muted-foreground text-sm">Semua produk di dalamnya</p>
+                                </section>
+                            </div>
+                        </label>
+                        <label>
+                            <div class="field" data-orientation="horizontal">
+                                <input class="input"
+                                       type="radio"
+                                       name="target"
+                                       value="product"
+                                       {% if initial_target == 'product' %}checked{% endif %} />
+                                <section>
+                                    <h3>Produk</h3>
+                                    <p class="text-muted-foreground text-sm">Pilih satu per satu</p>
+                                </section>
+                            </div>
+                        </label>
+                    </div>
+                    {% comment %} ---------- panel kategori: combobox multiselect ---------- {% endcomment %}
+                    <div id="target-category" class="grid gap-2">
+                        <div id="discount-categories"
+                             class="combobox w-full"
+                             data-auto-highlight="true">
+                            <input type="text"
+                                   role="combobox"
+                                   aria-label="Kategori"
+                                   placeholder="Cari dan pilih kategori..."
+                                   autocomplete="off"
+                                   autocorrect="off"
+                                   spellcheck="false"
+                                   aria-autocomplete="list"
+                                   aria-expanded="false"
+                                   aria-controls="discount-categories-listbox" />
+                            <div id="discount-categories-popover" data-popover aria-hidden="true">
+                                <div role="listbox"
+                                     id="discount-categories-listbox"
+                                     class="scrollbar max-h-64"
+                                     aria-orientation="vertical"
+                                     aria-multiselectable="true"
+                                     data-empty="Kategori tidak ditemukan.">
+                                    {% for category in categories %}
+                                        <div role="option"
+                                             data-value="{{ category.pk|stringformat:'d' }}"
+                                             {% if category.pk in form.categories.value or category.pk|stringformat:'d' in form.categories.value %}aria-selected="true"{% endif %}>
+                                            {{ category.name }}
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            {% comment %} sengaja tanpa name: JS mengubahnya menjadi input "categories" saat submit {% endcomment %}
+                            <input type="hidden" id="discount-categories-value" value="" />
+                        </div>
+                        <p class="text-muted-foreground text-sm">Produk baru yang masuk kategori ini otomatis ikut terdiskon.</p>
+                    </div>
+                    {% comment %} ---------- panel produk: ringkasan pilihan + dialog besar ---------- {% endcomment %}
+                    <div id="target-product" class="flex min-h-0 flex-col gap-2" hidden>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-muted-foreground text-sm" id="product-count">0 produk dipilih</span>
+                            <button type="button"
+                                    class="btn"
+                                    data-variant="outline"
+                                    data-size="sm"
+                                    onclick="document.getElementById('product-dialog').showModal()">
+                                <svg xmlns="http://www.w3.org/2000/svg"
+                                     width="24"
+                                     height="24"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="2"
+                                     stroke-linecap="round"
+                                     stroke-linejoin="round">
+                                    <rect width="7" height="7" x="3" y="3" rx="1" />
+                                    <rect width="7" height="7" x="14" y="3" rx="1" />
+                                    <rect width="7" height="7" x="14" y="14" rx="1" />
+                                    <rect width="7" height="7" x="3" y="14" rx="1" />
+                                </svg>
+                                Pilih produk
+                            </button>
+                        </div>
+                        {% comment %} ruang tetap + scroll fade untuk produk yang sudah dipilih {% endcomment %}
+                        <div class="h-80 rounded-md border">
+                            <ul id="selected-products"
+                                class="scroll-fade scrollbar grid h-full content-start gap-2 overflow-y-auto p-2">
+                            </ul>
+                            <div id="selected-empty" class="empty h-full">
+                                <header>
+                                    <figure>
+                                        <svg xmlns="http://www.w3.org/2000/svg"
+                                             width="24"
+                                             height="24"
+                                             viewBox="0 0 24 24"
+                                             fill="none"
+                                             stroke="currentColor"
+                                             stroke-width="2"
+                                             stroke-linecap="round"
+                                             stroke-linejoin="round">
+                                            <path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" />
+                                            <path d="M12 22V12" />
+                                            <path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7" />
+                                        </svg>
+                                    </figure>
+                                    <h3>Belum ada produk dipilih</h3>
+                                    <p>Klik "Pilih produk" untuk memilih produk yang didiskon.</p>
+                                </header>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <footer class="flex justify-end gap-2">
+                {% if list_url %}
+                    <a href="{{ list_url }}" class="btn" data-variant="outline">Batal</a>
+                {% endif %}
+                <button type="submit" class="btn" id="discount-submit">
+                    {% if form.instance.pk %}
+                        Simpan perubahan
+                    {% else %}
+                        Simpan diskon
+                    {% endif %}
+                </button>
+            </footer>
+            {% comment %}
+                ==================== DIALOG PILIH PRODUK ====================
+                Dialog ada DI DALAM <form>, jadi checkbox "products" ikut terkirim.
+            {% endcomment %}
+            <dialog id="product-dialog"
+                    class="dialog"
+                    aria-labelledby="product-dialog-title"
+                    aria-describedby="product-dialog-description"
+                    onpointerdown="this.dataset.backdropPress = event.target === this"
+                    onclick="if (event.target === this && this.dataset.backdropPress === 'true') this.close()">
+                <div class="h-[85vh] sm:max-w-5xl">
+                    <header>
+                        <h2 id="product-dialog-title">Pilih produk</h2>
+                        <p id="product-dialog-description">Centang produk yang mendapat diskon ini.</p>
+                    </header>
+                    <section class="flex min-h-0 flex-col gap-3">
+                        <div class="flex flex-col gap-2 sm:flex-row">
+                            <div class="input-group flex-1">
+                                <span data-align="start" aria-hidden="true">
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                         width="24"
+                                         height="24"
+                                         viewBox="0 0 24 24"
+                                         fill="none"
+                                         stroke="currentColor"
+                                         stroke-width="2"
+                                         stroke-linecap="round"
+                                         stroke-linejoin="round">
+                                        <circle cx="11" cy="11" r="8" />
+                                        <path d="m21 21-4.3-4.3" />
+                                    </svg>
+                                </span>
+                                <input type="search"
+                                       id="product-search"
+                                       placeholder="Cari nama produk..."
+                                       aria-label="Cari produk"
+                                       autocomplete="off" />
+                            </div>
+                            <select class="select sm:w-56"
+                                    id="product-category-filter"
+                                    aria-label="Saring kategori">
+                                <option value="">Semua kategori</option>
+                                {% for category in categories %}
+                                    <option value="{{ category.pk|stringformat:'d' }}">{{ category.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div id="product-list"
+                             class="scroll-fade scrollbar grid min-h-0 flex-1 content-start gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3"
+                             role="group"
+                             aria-label="Daftar produk">
+                            {% for product in products %}
+                                <label class="item has-checked:border-primary/40 has-checked:bg-primary/5"
+                                       data-variant="outline"
+                                       data-size="sm"
+                                       data-name="{{ product.name|lower }}"
+                                       data-category="{{ product.category_id|stringformat:'d' }}">
+                                    <input class="input"
+                                           type="checkbox"
+                                           name="products"
+                                           value="{{ product.pk|stringformat:'d' }}"
+                                           data-label="{{ product.name }}"
+                                           data-meta="{{ product.category.name }} · Rp {{ product.price|intcomma }}"
+                                           {% if product.pk in form.products.value or product.pk|stringformat:'d' in form.products.value %}checked{% endif %} />
+                                    <figure class="size-10 rounded-md bg-muted">
+                                        {% if product.image %}
+                                            <img src="{{ product.image.url }}" alt="" loading="lazy" />
+                                        {% else %}
+                                            <svg xmlns="http://www.w3.org/2000/svg"
+                                                 width="24"
+                                                 height="24"
+                                                 viewBox="0 0 24 24"
+                                                 fill="none"
+                                                 stroke="currentColor"
+                                                 stroke-width="2"
+                                                 stroke-linecap="round"
+                                                 stroke-linejoin="round"
+                                                 class="text-muted-foreground">
+                                                <path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" />
+                                                <path d="M12 22V12" />
+                                                <path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7" />
+                                            </svg>
+                                        {% endif %}
+                                    </figure>
+                                    <section class="min-w-0">
+                                        <h3 class="truncate">{{ product.name }}</h3>
+                                        <p class="truncate">{{ product.category.name }} · Rp {{ product.price|intcomma }}</p>
+                                    </section>
+                                </label>
+                            {% empty %}
+                                <div class="empty col-span-full py-10">
+                                    <header>
+                                        <h3>Belum ada produk aktif</h3>
+                                    </header>
+                                </div>
+                            {% endfor %}
+                            <p id="product-no-result"
+                               class="text-muted-foreground col-span-full py-10 text-center text-sm"
+                               hidden>Produk tidak ditemukan.</p>
+                        </div>
+                    </section>
+                    <footer class="items-center">
+                        <span class="text-muted-foreground mr-auto text-sm" id="product-dialog-count">0 dipilih</span>
+                        <button type="button"
+                                class="btn"
+                                data-variant="ghost"
+                                id="product-select-visible">Pilih yang tampil</button>
+                        <button type="button" class="btn" data-variant="ghost" id="product-clear">Hapus semua</button>
+                        <button type="button" class="btn" onclick="this.closest('dialog').close()">Selesai</button>
+                    </footer>
+                    <button type="button"
+                            class="btn"
+                            data-variant="ghost"
+                            data-size="icon-sm"
+                            aria-label="Tutup dialog"
+                            onclick="this.closest('dialog').close()">
+                        <svg xmlns="http://www.w3.org/2000/svg"
+                             width="24"
+                             height="24"
+                             viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2"
+                             stroke-linecap="round"
+                             stroke-linejoin="round">
+                            <path d="M18 6 6 18" />
+                            <path d="m6 6 12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </dialog>
+        </form>
+    </section>
+    {% comment %} satu baris produk terpilih di panel kanan {% endcomment %}
+    <template id="selected-product-template">
+        <li class="item" data-variant="muted" data-size="xs">
+            <section class="min-w-0">
+                <h3 class="truncate" data-slot="label"></h3>
+                <p class="truncate" data-slot="meta"></p>
+            </section>
+            <button type="button"
+                    class="btn ml-auto"
+                    data-variant="ghost"
+                    data-size="icon-sm"
+                    data-slot="remove">
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     width="24"
+                     height="24"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="2"
+                     stroke-linecap="round"
+                     stroke-linejoin="round">
+                    <path d="M18 6 6 18" />
+                    <path d="m6 6 12 12" />
+                </svg>
+            </button>
+        </li>
+    </template>
+{% endblock %}
+{% block extra_js %}
+    {% comment %}
+        Date picker Basecoat memakai flatpickr. Script biasa di akhir body dijalankan
+        SEBELUM script "defer" milik Basecoat, jadi window.flatpickr sudah ada saat Basecoat init.
+        Locale "id" dipakai otomatis karena <html lang="id">.
+    {% endcomment %}
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/id.js"></script>
+    <script>
+        (() => {
+            const form = document.getElementById('discount-form');
+            if (!form) return;
+            const toast = (title) => document.getElementById('toaster')?.toast?.({
+                category: 'warning',
+                title
+            });
+
+            // ---------- jenis potongan: Rp di depan atau % di belakang ----------
+            const valueInput = document.getElementById('discount-value');
+            const prefix = document.getElementById('discount-value-prefix');
+            const suffix = document.getElementById('discount-value-suffix');
+            const hint = document.getElementById('discount-value-hint');
+
+            function syncType() {
+                const percent = form.querySelector('input[name="type"]:checked')?.value === 'percent';
+                prefix.hidden = percent;
+                suffix.hidden = !percent;
+                valueInput.max = percent ? '100' : '';
+                valueInput.placeholder = percent ? '10' : '5000';
+                hint.textContent = percent ?
+                    'Persentase 1 sampai 100.' :
+                    'Rupiah per unit, otomatis dibatasi tidak melebihi harga produk.';
+            }
+
+            // ---------- target: kategori atau produk ----------
+            const categoryPanel = document.getElementById('target-category');
+            const productPanel = document.getElementById('target-product');
+            const productBoxes = Array.from(form.querySelectorAll('input[name="products"]'));
+
+            const currentTarget = () => form.querySelector('input[name="target"]:checked')?.value;
+
+            function syncTarget() {
+                const isProduct = currentTarget() === 'product';
+                productPanel.hidden = !isProduct;
+                categoryPanel.hidden = isProduct;
+                // checkbox disabled tidak terkirim, tapi centangnya tetap diingat
+                productBoxes.forEach((box) => {
+                    box.disabled = !isProduct;
+                });
+            }
+
+            // ---------- ringkasan produk terpilih (panel kanan) ----------
+            const selectedList = document.getElementById('selected-products');
+            const selectedEmpty = document.getElementById('selected-empty');
+            const rowTemplate = document.getElementById('selected-product-template');
+            const count = document.getElementById('product-count');
+            const dialogCount = document.getElementById('product-dialog-count');
+
+            function renderSelected() {
+                const checked = productBoxes.filter((box) => box.checked);
+                count.textContent = `${checked.length} produk dipilih`;
+                dialogCount.textContent = `${checked.length} dipilih`;
+                selectedList.replaceChildren();
+                checked.forEach((box) => {
+                    const row = rowTemplate.content.firstElementChild.cloneNode(true);
+                    row.querySelector('[data-slot="label"]').textContent = box.dataset.label;
+                    row.querySelector('[data-slot="meta"]').textContent = box.dataset.meta;
+                    const remove = row.querySelector('[data-slot="remove"]');
+                    remove.setAttribute('aria-label', `Hapus ${box.dataset.label}`);
+                    remove.addEventListener('click', () => {
+                        box.checked = false;
+                        renderSelected();
+                    });
+                    selectedList.appendChild(row);
+                });
+                selectedList.hidden = checked.length === 0;
+                selectedEmpty.hidden = checked.length > 0;
+            }
+
+            // ---------- dialog produk: cari + saring kategori ----------
+            const search = document.getElementById('product-search');
+            const categoryFilter = document.getElementById('product-category-filter');
+            const noResult = document.getElementById('product-no-result');
+
+            function filterProducts() {
+                const q = search.value.trim().toLowerCase();
+                const cat = categoryFilter.value;
+                let visible = 0;
+                productBoxes.forEach((box) => {
+                    const item = box.closest('label');
+                    const match = (!q || item.dataset.name.includes(q)) && (!cat || item.dataset.category === cat);
+                    item.hidden = !match;
+                    if (match) visible += 1;
+                });
+                noResult.hidden = visible > 0 || productBoxes.length === 0;
+            }
+
+            search.addEventListener('input', filterProducts);
+            // Enter di kotak cari jangan sampai mengirim form (dialog ada di dalam form)
+            search.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter') event.preventDefault();
+            });
+            categoryFilter.addEventListener('change', filterProducts);
+            document.getElementById('product-select-visible').addEventListener('click', () => {
+                productBoxes.forEach((box) => {
+                    if (!box.closest('label').hidden) box.checked = true;
+                });
+                renderSelected();
+            });
+            document.getElementById('product-clear').addEventListener('click', () => {
+                productBoxes.forEach((box) => {
+                    box.checked = false;
+                });
+                renderSelected();
+            });
+
+            // ---------- golden hour ----------
+            const goldenSwitch = document.getElementById('golden-hour-switch');
+            const goldenFields = document.getElementById('golden-hour-fields');
+
+            function syncGolden() {
+                goldenFields.hidden = !goldenSwitch.checked;
+                // input disabled tidak terkirim -> start_time/end_time = NULL (sepanjang hari)
+                goldenFields.querySelectorAll('input').forEach((input) => {
+                    input.disabled = !goldenSwitch.checked;
+                });
+            }
+
+            form.addEventListener('change', (event) => {
+                if (event.target.name === 'type') syncType();
+                if (event.target.name === 'target') syncTarget();
+                if (event.target.name === 'products') renderSelected();
+                if (event.target === goldenSwitch) syncGolden();
+            });
+
+            // ---------- submit ----------
+            const categoryValue = document.getElementById('discount-categories-value');
+            form.addEventListener('submit', (event) => {
+                form.querySelectorAll('input[data-generated]').forEach((el) => el.remove());
+
+                if (currentTarget() === 'category') {
+                    let ids = [];
+                    try {
+                        ids = JSON.parse(categoryValue.value || '[]');
+                    } catch (_) {
+                        ids = [];
+                    }
+                    if (!ids.length) {
+                        event.preventDefault();
+                        toast('Pilih minimal satu kategori.');
+                        return;
+                    }
+                    // combobox menyimpan pilihan sebagai JSON; ubah menjadi input "categories" biasa
+                    ids.forEach((id) => {
+                        const input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = 'categories';
+                        input.value = id;
+                        input.dataset.generated = '';
+                        form.appendChild(input);
+                    });
+                } else if (!productBoxes.some((box) => box.checked)) {
+                    event.preventDefault();
+                    toast('Pilih minimal satu produk.');
+                    return;
+                }
+
+                if (!form.start_date.value || !form.end_date.value) {
+                    event.preventDefault();
+                    toast('Pilih tanggal mulai dan selesai.');
+                    return;
+                }
+
+                // cegah klik dobel yang membuat diskon dua kali
+                document.getElementById('discount-submit').disabled = true;
+            });
+
+            syncType();
+            syncTarget();
+            renderSelected();
+            syncGolden();
+        })();
+    </script>
+{% endblock %}
