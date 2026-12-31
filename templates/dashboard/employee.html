@@ -75,17 +75,50 @@
                                     </div>
                                     <div class="grid gap-3">
                                         <label class="label"
-                                               for="karyawan-role">Role<span class="text-destructive">*</span></label>
-                                        <select class="select w-full" name="role" id="karyawan-role" required>
-                                            {% for value, label in form.role.field.choices %}
-                                                {% if value %}
-                                                    <option value="{{ value }}"
-                                                            {% if value == form.role.value %}selected{% endif %}>
-                                                        {{ label }}
-                                                    </option>
-                                                {% endif %}
-                                            {% endfor %}
-                                        </select>
+                                               id="karyawan-role-label"
+                                               for="karyawan-role-trigger">Role<span class="text-destructive">*</span></label>
+                                        <div id="karyawan-role" class="select w-full">
+                                            <button type="button"
+                                                    class="btn-outline w-full justify-between font-normal"
+                                                    id="karyawan-role-trigger"
+                                                    aria-haspopup="listbox"
+                                                    aria-expanded="false"
+                                                    aria-controls="karyawan-role-listbox">
+                                                <span class="truncate"></span>
+                                                <svg xmlns="http://www.w3.org/2000/svg"
+                                                     width="24"
+                                                     height="24"
+                                                     viewBox="0 0 24 24"
+                                                     fill="none"
+                                                     stroke="currentColor"
+                                                     stroke-width="2"
+                                                     stroke-linecap="round"
+                                                     stroke-linejoin="round"
+                                                     class="shrink-0 text-muted-foreground opacity-50">
+                                                    <path d="m7 15 5 5 5-5" />
+                                                    <path d="m7 9 5-5 5 5" />
+                                                </svg>
+                                            </button>
+                                            <div id="karyawan-role-popover" data-popover aria-hidden="true">
+                                                <div role="listbox"
+                                                     id="karyawan-role-listbox"
+                                                     aria-orientation="vertical"
+                                                     aria-labelledby="karyawan-role-label">
+                                                    {% for value, label in form.role.field.choices %}
+                                                        {% if value %}
+                                                            <div role="option"
+                                                                 data-value="{{ value }}"
+                                                                 {% if value == form.role.value %}aria-selected="true"{% endif %}>
+                                                                {{ label }}
+                                                            </div>
+                                                        {% endif %}
+                                                    {% endfor %}
+                                                </div>
+                                            </div>
+                                            <input type="hidden"
+                                                   name="role"
+                                                   value="{{ form.role.value|default_if_none:'' }}" />
+                                        </div>
                                     </div>
                                     <div class="grid gap-3">
                                         <label class="label"
@@ -153,7 +186,6 @@
                         </tr>
                     </thead>
                     <tbody>
-                        {% comment %} jangan pakai nama "user": sudah dipakai Django untuk user yang sedang login {% endcomment %}
                         {% for employee in employees %}
                             <tr>
                                 <td class="font-medium">{{ employee.name }}</td>

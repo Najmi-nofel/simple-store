@@ -1,30 +1,6 @@
 {% extends "dashboard/base.html" %}
 {% load humanize l10n %}
 {% block title %}{% if form.instance.pk %}Ubah diskon{% else %}Tambah diskon{% endif %}{% endblock %}
-{% comment %}
-    Halaman FORM diskon, dipakai untuk tambah DAN ubah.
-    Form dikirim ke URL halaman ini sendiri (tanpa atribut action).
-
-    Context:
-      form        DiscountForm (ModelForm Discount); untuk ubah: DiscountForm(instance=discount)
-                  Field: name, type, value, products, categories, start_date, end_date,
-                         weekdays, start_time, end_time, is_active
-                  weekdays HARUS dideklarasikan ulang di form (ArrayField bawaan membaca teks "0,2"):
-                    weekdays = forms.TypedMultipleChoiceField(
-                        choices=Discount.Weekday.choices, coerce=int, required=False)
-      products    Product.objects.filter(is_active=True).select_related('category')
-      categories  Category.objects.order_by('name')
-
-    URL (name), opsional:
-      catalog:discount_list   tujuan tombol kembali/batal (disembunyikan kalau belum ada)
-
-    Yang dikirim:
-      products / categories  satu nilai per pilihan; target yang tidak dipilih TIDAK terkirim
-      weekdays               satu nilai per hari (0 = Senin ... 6 = Minggu)
-      start_date, end_date   YYYY-MM-DD dari date picker
-      start_time, end_time   tidak terkirim kalau golden hour dimatikan (NULL)
-      target                 hanya untuk UI, tidak perlu dibaca view
-{% endcomment %}
 {% block dashboard_page_content %}
     {% url 'catalog:discount_list' as list_url %}
     {% if form.products.value and not form.categories.value %}
@@ -33,7 +9,10 @@
         {% firstof "category" as initial_target %}
     {% endif %}
     <section class="w-full px-6 pt-28 pb-10">
-        <form id="discount-form" method="post" class="card mx-auto max-w-6xl">
+        {% comment %} overflow-visible: tema Basecoat memberi .card overflow-hidden, yang memotong kalender (popover) date-picker {% endcomment %}
+        <form id="discount-form"
+              method="post"
+              class="card mx-auto max-w-6xl overflow-visible">
             {% csrf_token %}
             <header class="flex w-full items-start gap-3">
                 {% if list_url %}
@@ -70,11 +49,12 @@
                 </div>
             </header>
             <section class="grid gap-x-10 gap-y-6 lg:grid-cols-2">
-                {% comment %} ==================== KOLOM KIRI: detail ==================== {% endcomment %}
+                {% comment %} kolom kiri,  detail diskon {% endcomment %}
                 <div class="grid content-start gap-5">
                     {% comment %} nama {% endcomment %}
                     <div class="grid gap-2">
-                        <label class="label" for="discount-name">Nama diskon<span class="text-destructive">*</span></label>
+                        <label class="label"
+                               for="discount-name">Nama diskon<span class="text-destructive">*</span></label>
                         <input class="input"
                                type="text"
                                id="discount-name"
@@ -86,7 +66,8 @@
                     </div>
                     {% comment %} jenis + nilai dalam satu baris {% endcomment %}
                     <div class="grid gap-2">
-                        <span class="label" id="discount-type-label">Potongan per unit<span class="text-destructive">*</span></span>
+                        <span class="label"
+                              id="discount-type-label">Potongan per unit<span class="text-destructive">*</span></span>
                         <div class="grid grid-cols-[minmax(0,1fr)_9rem] gap-3">
                             <div role="radiogroup"
                                  aria-labelledby="discount-type-label"
@@ -134,7 +115,8 @@
                     </div>
                     {% comment %} periode: range date picker {% endcomment %}
                     <div class="grid gap-2">
-                        <span class="label" id="discount-period-label">Periode<span class="text-destructive">*</span></span>
+                        <span class="label"
+                              id="discount-period-label">Periode<span class="text-destructive">*</span></span>
                         <div class="date-picker">
                             <input type="date"
                                    name="start_date"
@@ -238,9 +220,10 @@
                         <label class="label" for="discount-is-active">Aktif</label>
                     </div>
                 </div>
-                {% comment %} ==================== KOLOM KANAN: target ==================== {% endcomment %}
+                {% comment %} kolom kanan,  target diskon {% endcomment %}
                 <div class="flex min-w-0 flex-col gap-3">
-                    <span class="label" id="discount-target-label">Berlaku untuk<span class="text-destructive">*</span></span>
+                    <span class="label"
+                          id="discount-target-label">Berlaku untuk<span class="text-destructive">*</span></span>
                     <div role="radiogroup"
                          aria-labelledby="discount-target-label"
                          class="grid grid-cols-2 gap-2">
@@ -375,10 +358,7 @@
                     {% endif %}
                 </button>
             </footer>
-            {% comment %}
-                ==================== DIALOG PILIH PRODUK ====================
-                Dialog ada DI DALAM <form>, jadi checkbox "products" ikut terkirim.
-            {% endcomment %}
+            {% comment %} dialog product {% endcomment %}
             <dialog id="product-dialog"
                     class="dialog"
                     aria-labelledby="product-dialog-title"
@@ -413,14 +393,44 @@
                                        aria-label="Cari produk"
                                        autocomplete="off" />
                             </div>
-                            <select class="select sm:w-56"
-                                    id="product-category-filter"
-                                    aria-label="Saring kategori">
-                                <option value="">Semua kategori</option>
-                                {% for category in categories %}
-                                    <option value="{{ category.pk|stringformat:'d' }}">{{ category.name }}</option>
-                                {% endfor %}
-                            </select>
+                            <div id="product-category-filter" class="select sm:w-56">
+                                <button type="button"
+                                        class="btn-outline w-full justify-between font-normal"
+                                        id="product-category-filter-trigger"
+                                        aria-haspopup="listbox"
+                                        aria-expanded="false"
+                                        aria-controls="product-category-filter-listbox"
+                                        aria-label="Saring kategori">
+                                    <span class="truncate"></span>
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                         width="24"
+                                         height="24"
+                                         viewBox="0 0 24 24"
+                                         fill="none"
+                                         stroke="currentColor"
+                                         stroke-width="2"
+                                         stroke-linecap="round"
+                                         stroke-linejoin="round"
+                                         class="shrink-0 text-muted-foreground opacity-50">
+                                        <path d="m7 15 5 5 5-5" />
+                                        <path d="m7 9 5-5 5 5" />
+                                    </svg>
+                                </button>
+                                <div id="product-category-filter-popover" data-popover aria-hidden="true">
+                                    <div role="listbox"
+                                         id="product-category-filter-listbox"
+                                         class="scrollbar max-h-64 overflow-y-auto"
+                                         aria-orientation="vertical"
+                                         aria-label="Saring kategori">
+                                        <div role="option" data-value="" aria-selected="true">Semua kategori</div>
+                                        {% for category in categories %}
+                                            <div role="option"
+                                                 data-value="{{ category.pk|stringformat:'d' }}">{{ category.name }}</div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                <input type="hidden" value="" />
+                            </div>
                         </div>
                         <div id="product-list"
                              class="scroll-fade scrollbar grid min-h-0 flex-1 content-start gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3"
@@ -477,7 +487,8 @@
                         </div>
                     </section>
                     <footer class="items-center">
-                        <span class="text-muted-foreground mr-auto text-sm" id="product-dialog-count">0 dipilih</span>
+                        <span class="text-muted-foreground mr-auto text-sm"
+                              id="product-dialog-count">0 dipilih</span>
                         <button type="button"
                                 class="btn"
                                 data-variant="ghost"
@@ -537,13 +548,10 @@
     </template>
 {% endblock %}
 {% block extra_js %}
-    {% comment %}
-        Date picker Basecoat memakai flatpickr. Script biasa di akhir body dijalankan
-        SEBELUM script "defer" milik Basecoat, jadi window.flatpickr sudah ada saat Basecoat init.
-        Locale "id" dipakai otomatis karena <html lang="id">.
-    {% endcomment %}
     <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/id.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/basecoat-css@1.4.9/dist/js/date-picker.min.js"
+            defer></script>
     <script>
         (() => {
             const form = document.getElementById('discount-form');

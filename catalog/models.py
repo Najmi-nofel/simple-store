@@ -28,9 +28,6 @@ class Product(TimeGmtModels):
     class Meta:
         db_table = 'products'
         constraints = [
-            # Nama unik hanya di antara produk aktif.
-            # Form tidak punya field is_active, jadi pengecekan di form dilakukan oleh
-            # ProductForm.clean_name(); constraint ini pengaman terakhir di DB.
             models.UniqueConstraint(
                 fields=['name'],
                 condition=Q(is_active=True),
@@ -49,7 +46,6 @@ class Discount(TimeGmtModels):
         NOMINAL = 'nominal', 'Nominal'
 
     class Weekday(models.IntegerChoices):
-        # Sama dengan datetime.weekday(): Senin = 0 ... Minggu = 6
         SENIN = 0, 'Senin'
         SELASA = 1, 'Selasa'
         RABU = 2, 'Rabu'
@@ -60,10 +56,8 @@ class Discount(TimeGmtModels):
 
     name = models.CharField(max_length=100)
     type = models.CharField(max_length=10, choices=Type.choices)
-    # percent: 1-100 (persen), nominal: rupiah per unit
     value = models.PositiveIntegerField()
 
-    # Target: boleh produk, kategori, atau keduanya
     products = models.ManyToManyField(
         Product, blank=True, related_name='discounts')
     categories = models.ManyToManyField(

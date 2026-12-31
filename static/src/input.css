@@ -182,3 +182,13 @@
     @apply bg-background text-foreground;
   }
 }
+
+/*
+  Kalender (date-picker): Basecoat mewarnai bayangan rentang (.inRange) dan "jembatan"
+  tanggal mulai/selesai dengan var(--muted). Di tema ini --muted hampir sama dengan
+  --popover (latar kalender), jadi rentangnya tidak terlihat. --muted ditimpa HANYA
+  di dalam .calendar supaya komponen lain tidak berubah. color-mix ikut tema terang/gelap.
+*/
+.calendar {
+  --muted: color-mix(in oklch, var(--primary) 22%, var(--popover));
+}

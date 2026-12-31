@@ -1,0 +1,42 @@
+{% comment %}
+    Badge perubahan dibanding periode sebelumnya (dengan panjang yang sama).
+    Pakai: {% include "dashboard/partials/change_badge.html" with change=summary.changes.net_sales %}
+      change  angka persen, boleh negatif (contoh 6.84 atau -14.6).
+              Kosong / None -> badge tidak tampil (misalnya periode sebelumnya 0, persen tidak bisa dihitung).
+{% endcomment %}
+{% if change or change == 0 %}
+    <span class="badge w-fit gap-1 {% if change < 0 %}text-destructive{% else %}text-chart-2{% endif %}"
+          data-variant="outline"
+          title="Dibanding periode sebelumnya">
+        {% if change < 0 %}
+            <svg xmlns="http://www.w3.org/2000/svg"
+                 width="24"
+                 height="24"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round"
+                 stroke-linejoin="round"
+                 aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+            </svg>
+            <span class="sr-only">Turun</span>
+        {% else %}
+            <svg xmlns="http://www.w3.org/2000/svg"
+                 width="24"
+                 height="24"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round"
+                 stroke-linejoin="round"
+                 aria-hidden="true">
+                <path d="m18 15-6-6-6 6" />
+            </svg>
+            <span class="sr-only">Naik</span>
+        {% endif %}
+        {{ change|floatformat:1|cut:"-" }}%
+    </span>
+{% endif %}
